@@ -2,6 +2,7 @@ import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import tailwindcss from '@tailwindcss/vite'
 import { VitePWA } from 'vite-plugin-pwa'
+const apiTarget = `http://127.0.0.1:${process.env.CONTENT_STUDIO_API_PORT ?? '3001'}`
 export default defineConfig({
   plugins: [
     vue(),
@@ -46,6 +47,6 @@ export default defineConfig({
       },
     }),
   ],
-  server: { port: 5173, strictPort: true, proxy: { '/api': 'http://127.0.0.1:3001' } },
-  preview: { port: 4173, strictPort: true, proxy: { '/api': 'http://127.0.0.1:3001' } },
+  server: { port: 5173, strictPort: true, proxy: { '/api': apiTarget } },
+  preview: { port: 4173, strictPort: true, proxy: { '/api': apiTarget } },
 })

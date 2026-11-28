@@ -25,3 +25,13 @@ Accepted working baseline: private repository, PWA, Vue/Vite/TypeScript, first c
 - Measure actual MP3 duration locally. Save returned MP3s immediately for recovery; an explicit saved flag makes assets visible in Library. Keep plaintext scripts out of history and usage logs.
 - Estimate credits only with returned model rates and known standard-rate voices. Show custom/unknown pricing as unavailable. Keep optional provider `character-cost`, estimates and account balance snapshots separate.
 - Real-account entitlements and paid smoke testing remain owner tasks: no owner key was accessed and no live provider calls were made during implementation. Stop before OpenAI.
+
+## P0.5 — 2026-11-29
+
+- PR #2 matched approved `ad38f1ec6b166fbe8da671869daadc4a3b1e286b`, CI green; merged with expected-head guard as `5109dd088148489b768dcf09a6c81db5ce729d0b`. Owner accepts the reported live smoke scope; do not repeat paid ElevenLabs work.
+- Adopt the permanent pragmatic testing policy in AGENTS/QUALITY: lint/types/build and targeted critical tests; lightweight regular CI; manual full regression. Preserve useful existing tests.
+- Use supported efficient `gpt-6.1-terra` and strict Responses output, with no SDK retries, tools, web research or automatic paid calls. Older cheap models inspected were deprecated; model pricing/entitlements remain configurable and fail closed.
+- Reuse local security and native fetch patterns. Keep separate filesystem production/request storage, keyed duplicates, atomic snapshots and a shared fail-closed lock. No new database/queue infrastructure.
+- Reserve complete token ceilings before spending, include conservative input/cache allowance and track UTC monthly commitments separately from actual billing. No account balance assumptions.
+- Store editable content versions; keep brief/status as current metadata, exports truthful about unsaved editor drafts, and narration transfer explicit with immutable production/version references. No automatic audio, truncation or paid splitting.
+- Stop at P0.5; P0.6 Flow/Veo is not implemented. Real OpenAI paid smoke requires owner approval.

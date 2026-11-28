@@ -35,6 +35,9 @@ watch(() => workspace.channel.id, refresh)
       <article v-for="record in saved" :key="record.id">
         <div>
           <strong>{{ record.voiceName }}</strong>
+          <p v-if="record.productionId">
+            Production {{ record.productionId }} · version {{ record.productionVersion }}
+          </p>
           <p>
             {{ record.modelId }} · {{ record.characterCount }} characters ·
             {{ record.durationSeconds?.toFixed(2) ?? 'Unknown' }} seconds

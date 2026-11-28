@@ -42,6 +42,9 @@ export class VoiceStore {
     return createHmac('sha256', this.secret!)
       .update(
         JSON.stringify({
+          ...(input.productionId
+            ? { productionId: input.productionId, productionVersion: input.productionVersion }
+            : {}),
           channelId: input.channelId,
           voiceId: input.voiceId,
           modelId: input.modelId,

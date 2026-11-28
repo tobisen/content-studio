@@ -93,9 +93,22 @@ export const generationInputSchema = z
       .refine((text) => characterCount(text) <= 5000, 'Script too long'),
     settings: voiceSettingsSchema,
     confirmed: z.literal(true),
+    productionId: z.string().uuid().nullable().default(null),
+    productionVersion: z.number().int().positive().nullable().default(null),
   })
   .strict()
-export type GenerationInput = z.infer<typeof generationInputSchema>
+  .superRefine((input, ctx) => {
+    if (Boolean(input.productionId) !== Boolean(input.productionVersion))
+      ctx.addIssue({
+        code: 'custom',
+        path: ['productionId'],
+        message: 'Production and version must be provided together.',
+      })
+  })
+export type GenerationInput = Omit<
+  z.infer<typeof generationInputSchema>,
+  'productionId' | 'productionVersion'
+> & { productionId?: string | null; productionVersion?: number | null }
 export const generationRecordSchema = z.object({
   id: z.string().uuid(),
   channelId: channelIdSchema,
@@ -111,8 +124,13 @@ export const generationRecordSchema = z.object({
   durationSeconds: z.number().positive().nullable(),
   bytes: z.number().int().nonnegative(),
   saved: z.boolean(),
+  productionId: z.string().uuid().nullable().default(null),
+  productionVersion: z.number().int().positive().nullable().default(null),
 })
-export type GenerationRecord = z.infer<typeof generationRecordSchema>
+export type GenerationRecord = Omit<
+  z.infer<typeof generationRecordSchema>,
+  'productionId' | 'productionVersion'
+> & { productionId?: string | null; productionVersion?: number | null }
 export const generationHistorySchema = z.object({ records: z.array(generationRecordSchema) })
 export const voiceErrorSchema = z.object({
   error: z.object({ code: z.string(), message: z.string(), retryable: z.literal(false) }),

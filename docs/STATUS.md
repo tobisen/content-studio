@@ -1,53 +1,53 @@
-# Status — 2026-11-28
+# Status — 2026-11-29
 
-## P0.3 — approved and merged
+## P0.4 completion
 
-Verified PR #1 remained open/mergeable, its head exactly matched owner-reviewed `1a545a20d0ce1581b52724e38e1ebd51942eddb5`, and its hosted Foundation CI run [46195843314](https://github.com/tobisen/content-studio/actions/runs/46195843314) had succeeded. Merged with an expected-head SHA guard as `ad06d5d46bf04fb45e125c1f252e8c457d6a19f4`. Updated local main by fast-forward and created `feature/p0.4-elevenlabs` from that commit. No unreviewed P0.3 changes were merged.
+PR #2 was verified unchanged at approved `ad38f1ec6b166fbe8da671869daadc4a3b1e286b`, with successful [CI 46198624968](https://github.com/tobisen/content-studio/actions/runs/46198624968). Merged with an expected-head guard as `5109dd088148489b768dcf09a6c81db5ce729d0b`; local main fast-forwarded and `feature/p0.5-openai` created from it.
 
-## P0.4 ElevenLabs — implemented, awaiting review
+Owner-reported live smoke evidence: local frontend/backend startup, token authorization, ElevenLabs connection, voice retrieval and model retrieval confirmed. Real audio generation **appears to work**. Download, persistence and exact credit consumption have **not** been independently verified. Owner accepts this scope and approved proceeding. No paid ElevenLabs generation was repeated for P0.5.
 
-- Real server-only ElevenLabs HTTP adapter: explicit read-only verification, independent permission/capability reporting, paginated voices, supported TTS models/settings and subscription/credit snapshots when permitted.
-- MP3 generation with Zod validation, default 500-character cap, configurable limits/deadlines, bounded provider concurrency and one generation at a time. No automatic paid retries or page-load generation.
-- A separate local Bearer token, exact loopback Host/Origin checks and Fetch Metadata guard protect voice operations and audio/history. Provider key never reaches the browser. Live generation defaults disabled and requires explicit local enablement plus UI confirmation.
-- Durable private filesystem UUID records and persistent HMAC fingerprints are reserved before dispatch. Successful replay returns the original result; conflicting or identical duplicate submissions and uncertain outcomes stay blocked, including across restarts.
-- Voice Studio has voice/model selectors, script/counter, applicable controls, conservative estimates, a spending confirmation dialog, loading/errors, playback, measured MP3 duration, download, local saving/history and optional remaining account credits.
-- Library shows actual saved local audio separately from fictional production samples. Settings shows ElevenLabs configured/verified/limited/unavailable state; other providers remain labelled mocks.
-- Usage audit events and disk records retain model/count/timestamp/state/optional reported usage, never plaintext scripts, keys, local tokens or raw sensitive provider responses.
-- Original navigation, channels, themes, dashboard, API connectivity and static-only PWA behavior remain intact. All relevant docs and local/owner smoke instructions updated.
+Existing local environment configuration and generated voice assets were preserved. No owner key was requested through chat or inspected. An already-running local API was left running; browser validation moved to isolated ports.
 
-## Observed validation
+## P0.5 — implemented, awaiting review
 
-Local toolchain: macOS, Node **22.23.5**, pnpm **9.15.4**, Playwright Chromium. A temporary Node 22 toolchain was used; system Node was not changed.
+- Real server-side OpenAI Responses adapter with strict JSON Schema/Zod validation, explicit read-only model verification, configured model allowlist and supported efficient default `gpt-6.1-terra`.
+- Default-off paid generation, explicit local token/Host/Origin authorization and generation confirmation, request deadlines, input/output ceilings, one in-flight operation, no automatic paid retries.
+- Dated configurable pricing, per-request USD cap, persistent UTC monthly budget/reservations, keyed UUID/content duplicate protection and fail-closed handling of unknown/model/token-limit outcomes. No invented API balances or actual billing costs.
+- Content Engine at `/content`: idea/channel/platform/duration/language/tone/style/instructions with sensible configurable channel defaults; complete editable concept/narration/storyboard/prompts/platform metadata/factual-review package.
+- Key-free manual drafts, local saves/reopening, immutable content version history, owner status, section copying and complete JSON/readable Markdown export. Unsaved editor snapshots are labelled separately from saved JSON history.
+- Narration metrics derived locally; generated timing/coverage checked. AI factual claims are unverified. No looping footage to cover excessive narration.
+- Explicit save-and-transfer to Voice Studio with full editable narration and production/version/channel references. No automatic TTS, silent truncation or paid splitting. Existing voice records remain backward compatible; resulting saved audio exposes its production origin in Library.
+- Economy/Settings distinguish local reservations, conservative token-based estimates, provider-reported token counts, unavailable actual billing and existing demonstration data.
+- Permanent pragmatic strategy in AGENTS/QUALITY: lightweight regular CI; full regression manually dispatched; useful existing tests preserved. No new database, worker runtime or future provider integration.
 
-| Check                                      | Observed result                                                                                                                                                                                       |
-| ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `pnpm install --frozen-lockfile --offline` | Passed; lockfile up to date                                                                                                                                                                           |
-| `pnpm check`                               | Passed end to end on final application sources                                                                                                                                                        |
-| ESLint                                     | Passed with zero warnings                                                                                                                                                                             |
-| Strict type checking                       | Passed across all five packages and tool/test configuration                                                                                                                                           |
-| Vitest                                     | **82 tests passed in 10 files**                                                                                                                                                                       |
-| Production build                           | Passed for all workspace packages; Vue/PWA and bundled Node ESM API generated                                                                                                                         |
-| Playwright desktop/mobile                  | **21 passed, 1 intentional desktop skip** of the mobile-only drawer test                                                                                                                              |
-| PWA                                        | Chromium installability, offline reload and API cache exclusion checks passed                                                                                                                         |
-| Voice browser coverage                     | Explicit confirm/cancel; actual fixture playback/duration; MP3 download; saved Library access; model controls; unavailable usage; rate limit with no retry; no-key application                        |
-| Backend/provider coverage                  | Success, invalid inputs, missing key, disabled flag, permissions, exhausted credits, rate limit, provider failures, timeouts, duplicates/restarts, concurrency, storage failures and secret isolation |
-| Visual review                              | Desktop dark and 390px mobile light inspected with intercepted fixtures only; no live account evidence                                                                                                |
-| `pnpm audit --prod`                        | No known production dependency vulnerabilities reported                                                                                                                                               |
-| `git diff --check`                         | Passed                                                                                                                                                                                                |
+## Validation actually executed
 
-Automated tests never use an owner key: Vitest guards unexpected global fetches, provider tests inject mocked fetch responses and temporary directories, and browser tests blank the production API's credentials/enable flag while intercepting configured voice scenarios. The MP3 is an original silence fixture; fixture balances are not real account data. Hosted CI runs the same gates; its result is reported in the PR checks.
+Local: macOS, Node 22.23.5, pnpm 9.15.4. No dependencies were added. Full regression was deliberately **not** run during P0.5, following the owner-approved policy.
 
-Initial validation found a Vue confirmation handler build issue, selector label issues and a mobile test navigation issue; they were fixed before delivery. Upstream Zod annotation comments still produce non-failing Rollup warnings; inherited browser color flags produce non-failing harness warnings.
+| Command/check          | Observed result                                                                                                                                                                              |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm check`           | Passed: lint, types, critical mocked tests, production builds                                                                                                                                |
+| `pnpm lint`            | Passed, zero warnings                                                                                                                                                                        |
+| `pnpm typecheck`       | Passed across all packages and test/tool configuration                                                                                                                                       |
+| `pnpm test:critical`   | **105 tests passed in 6 critical suites**                                                                                                                                                    |
+| `pnpm build`           | All workspace builds passed; web/PWA and production Node ESM API generated                                                                                                                   |
+| Focused browser flow   | `pnpm exec playwright test tests/e2e/content.spec.ts --project desktop`: passed; create/mock-generation → edit → version/save/reopen → JSON/Markdown → full narration handoff, no paid audio |
+| `git diff --check`     | Passed                                                                                                                                                                                       |
+| Regular GitHub Actions | Lightweight workflow implemented; hosted result is recorded in PR checks                                                                                                                     |
+| Full regression        | Preserved as `pnpm check:full` / manual workflow; not executed for this milestone                                                                                                            |
 
-## Limits and live verification
+Critical coverage includes API/schema errors, read-only verification, absent/invalid credentials, deadlines, no retries, concurrency, pricing freshness/absence, consent ceilings, budget exhaustion, pending/timeout reservations, overrun stop, duplicate/restart safety, save conflicts and persistence, exports, narration coverage and valid/forged production/audio associations. Existing ElevenLabs critical safety tests passed with mocked MP3 responses. All provider responses in automation are mocked; no paid OpenAI call or repeated paid ElevenLabs call was made.
 
-- **No live ElevenLabs read or paid generation was performed.** The owner key was not accessed. Actual key scopes, account entitlements, voices/models, account balance, real MP3 output and billing remain unverified. README contains exact local setup and a one-request, 31-character owner-approved smoke procedure.
-- Unknown credit estimates and absent `character-cost` headers remain unavailable. Account usage is a timestamped snapshot; provider billing remains authoritative. No monetary monthly budget is enforced.
-- Duplicate protection is deliberately conservative, including failed identical requests. There is no automatic resend, retry override or uncertain-outcome reconciliation endpoint. Check the provider dashboard before deliberately changing input for another take. Keep the ledger and fingerprint key intact.
-- Filesystem persistence is for one local API process and one owner, not distributed exactly-once execution, multi-user access or Supabase. History displays the latest 100 per channel; storage stops at 1000 attempt records or quota. No asset deletion/archiving UI exists yet.
-- Streaming, voice cloning, audio effects, dictionaries and optional clone strength are not implemented. Unknown model families use provider defaults; provider validation remains authoritative.
-- Provider-side retention follows account settings. Local history/logs omit text, but audio necessarily contains narration. No zero-retention entitlement is assumed.
-- Native iOS and physical-device installation remain untested; mobile coverage is Chromium emulation. No public deployment, workspace authentication, queue, FFmpeg or publishing is included.
-- P0.1 account/API feasibility questions remain open for future providers. Google AI Pro is owner-confirmed; Flow credit reuse and OAuth permissions remain unverified.
+Initial validation found test-fixture typing/default setup issues, which were fixed. Browser testing initially found the owner's standard API port occupied; the test configuration now uses 5301/5273 and does not stop the owner session. Upstream Zod annotation and browser color-environment warnings remain non-failing.
 
-**Stop at P0.4. OpenAI integration has not begun. Do not merge P0.4 without review.**
+## Limitations / manual verification
+
+- No live OpenAI account/key/model-generation entitlement, output quality or actual bill has been verified. Owner must explicitly approve a minimal paid smoke test; exact setup/enable/disable steps are in README. ChatGPT Plus does not establish API credit availability.
+- Prices are dated operator-maintained estimates, not live account quotes. Default input ceiling includes possible cache-write charges; no account balance, discount, tax or actual invoice is invented. Review/update pricing before expiry or changing models.
+- Approximate 140 words/minute is not actual audio duration and varies by language/voice. Generated plans may be rejected after a paid request if schema/timing/coverage fails. Facts, rights and source accuracy need owner review.
+- Local single-owner filesystem storage; 50 content versions, 2 MiB/document, 1000 records/category and 100 MiB cap. No archive/delete UI, automatic stale-lock recovery, uncertain-outcome reconciliation or paid retry override. Keep the entire private ledger/fingerprint key; stop the API and review provider usage before recovery.
+- Content versions preserve packages; brief/status remain current metadata. Narration handoff is memory-only until the saved production is reopened/transferred. Long TTS scripts require deliberate edits or limit configuration, never automatic paid splitting.
+- Native iOS/physical-device installation and full visual/navigation regression were not rerun. No public deployment, Supabase, rendering, publishing, scheduling or automation was added.
+- Owner approval is needed only for real API spending/model budgets and any later merge. P0.5 PR remains unmerged for review.
+
+**Stop at P0.5. P0.6 Google Flow/Veo integration has not begun.**

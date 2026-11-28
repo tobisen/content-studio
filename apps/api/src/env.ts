@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { defaultPricing, pricingSchema } from '@content-studio/integrations'
 const optionalSecret = z.preprocess(
   (value) => (value === '' ? undefined : value),
   z.string().min(1).max(1024).optional(),
@@ -12,6 +13,40 @@ const envSchema = z
       .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'])
       .default('info'),
     ELEVENLABS_API_KEY: optionalSecret,
+    OPENAI_API_KEY: optionalSecret,
+    OPENAI_ENABLE_GENERATION: z
+      .enum(['true', 'false'])
+      .default('false')
+      .transform((value) => value === 'true'),
+    OPENAI_MODELS: z
+      .string()
+      .default('gpt-6.1-terra')
+      .transform((value) => value.split(',').map((s) => s.trim()))
+      .pipe(
+        z
+          .array(z.string().regex(/^[a-zA-Z0-9_.-]{1,100}$/))
+          .min(1)
+          .max(10),
+      ),
+    OPENAI_TIMEOUT_MS: z.coerce.number().int().min(100).max(180000).default(90000),
+    OPENAI_MAX_INPUT_TOKENS: z.coerce.number().int().min(1000).max(64000).default(16000),
+    OPENAI_MAX_OUTPUT_TOKENS: z.coerce.number().int().min(500).max(12000).default(6000),
+    OPENAI_MAX_REQUEST_USD: z.coerce.number().positive().max(10).default(0.1),
+    OPENAI_MONTHLY_BUDGET_USD: z.coerce.number().positive().max(1000).default(1),
+    OPENAI_PRICING_JSON: z
+      .string()
+      .optional()
+      .transform((value, ctx) => {
+        try {
+          return z
+            .record(z.string(), pricingSchema)
+            .parse(value ? JSON.parse(value) : defaultPricing)
+        } catch {
+          ctx.addIssue({ code: 'custom', message: 'Invalid pricing configuration' })
+          return z.NEVER
+        }
+      }),
+    CONTENT_DATA_DIR: z.string().min(1).default('.data/content'),
     LOCAL_ACCESS_TOKEN: z.preprocess(
       (value) => (value === '' ? undefined : value),
       z.string().min(32).max(256).optional(),
@@ -60,6 +95,21 @@ const envSchema = z
       ),
   })
   .superRefine((env, ctx) => {
+    if (
+      env.OPENAI_API_KEY &&
+      [env.LOCAL_ACCESS_TOKEN, env.ELEVENLABS_API_KEY].includes(env.OPENAI_API_KEY)
+    )
+      ctx.addIssue({
+        code: 'custom',
+        path: ['OPENAI_API_KEY'],
+        message: 'Use separate credentials.',
+      })
+    if (env.OPENAI_ENABLE_GENERATION && (!env.OPENAI_API_KEY || !env.LOCAL_ACCESS_TOKEN))
+      ctx.addIssue({
+        code: 'custom',
+        path: ['OPENAI_ENABLE_GENERATION'],
+        message: 'Credentials required.',
+      })
     if (env.ELEVENLABS_API_KEY && env.ELEVENLABS_API_KEY === env.LOCAL_ACCESS_TOKEN)
       ctx.addIssue({
         code: 'custom',

@@ -32,6 +32,18 @@ Implementation/testing evidence: all automated responses are mocked; original si
 
 Google AI Pro is owner-confirmed; direct Flow API/credit reuse remains unverified. Start with manual clip import; assess official Veo API separately. No browser automation or paid generation is added.
 
-OpenAI remains a mock status adapter only. API billing, key and budget are pending; ChatGPT subscription is separate. No OpenAI implementation has begun.
+OpenAI is implemented in P0.5 as described below; real account verification remains an owner task.
 
 YouTube/Instagram OAuth scopes, quotas, account eligibility and publishing permissions remain unverified. Begin read-only in their milestones. FFmpeg remains a planned local renderer, not invoked by this integration. Supabase is not installed or provisioned. vidIQ remains optional research. Their foundation status cards are explicitly mock/not configured.
+
+## P0.4 owner verification — 2026-11-29
+
+Owner reports startup, local authorization, ElevenLabs connection and voice/model retrieval confirmed; real audio generation appears to work. Download, persistence and exact credit consumption are not independently verified. Owner accepts this smoke test and approved PR #2. Do not repeat paid ElevenLabs generation during P0.5.
+
+## OpenAI — P0.5
+
+Server-only native HTTP adapter: explicit `GET /v1/models/:id` verification and paid `POST /v1/responses` strict JSON Schema. Model retrieval does not verify generation permission, API balance or billing. Credentials stay in server Authorization headers. Store false is not a zero-retention promise. No tools, web research, automatic retries or page-load inference. Typed authentication/quota/rate/deadline errors are sanitized; incomplete/refused/invalid outputs retain usage/reservation evidence without a retry.
+
+Generation defaults disabled and requires separate local authorization, explicit enablement, UI confirmation, current pricing and durable budget/duplicate checks. Configured model allowlist defaults to `gpt-6.1-terra`, a supported efficient model as of 2026-11-29; no deprecated older default is assumed. Custom models/entitlements require owner verification and matching pricing/response identifiers. No owner OpenAI key or live paid generation was used during implementation. ChatGPT Plus is not evidence of API credits.
+
+Official sources consulted 2026-11-29: [quickstart](https://developers.openai.com/api/docs/quickstart), [Responses](https://developers.openai.com/api/reference/resources/responses/methods/create), [structured output](https://developers.openai.com/api/docs/guides/structured-outputs), [model/pricing](https://developers.openai.com/api/docs/models/gpt-6.1-terra). README provides exact configuration and an optional owner-approved minimal live test. Other providers remain deferred; P0.6 has not started.

@@ -1,83 +1,105 @@
 # Content Studio
 
-Private content production and analytics PWA. P0.4 adds a real, explicitly enabled ElevenLabs Voice Studio to the runnable local foundation with **Extraordinary Earth** as the initial channel. The English workspace includes all nine product modules, a fictional demo dashboard, channel selection, light/dark themes, settings, actual ElevenLabs connection state, and mock readiness for future integrations.
+Private local production PWA. P0.5 adds **Content Engine**: a channel-scoped idea → structured package → editable versions → export → Voice Studio workflow. Extraordinary Earth is the initial channel. Overview metrics and sample productions remain explicitly fictional; saved packages, audio and usage records are separate real local data.
 
-**All dashboard figures, costs, charts and productions are demonstration data.** The dashboard stays fictional. Voice Studio makes real provider calls only after explicit user actions; the app also works without any API key. Unimplemented module features are clearly marked with their planned milestone.
+## Startup
 
-## Requirements
-
-- Node.js **22.13+ in the 22.x line** (recommended; `.nvmrc` selects 22), or Node 24+.
-- pnpm **9.15.4**, pinned in `packageManager`.
-- Chromium for the automated browser tests (installation command below).
-
-If you use nvm: `nvm install && nvm use`. Install pnpm with `corepack enable && corepack prepare pnpm@9.15.4 --activate`, or `npm install --global pnpm@9.15.4` if your Node distribution does not include Corepack.
-
-## Local development
+Use Node **22.13+ (22.x recommended)** and pnpm **9.15.4**. `.nvmrc` selects Node 22. If using nvm, run `nvm install && nvm use`. Install pnpm through Corepack or `npm install --global pnpm@9.15.4`.
 
 ```sh
-git clone git@github.com:tobisen/content-studio.git
 cd content-studio
-# For this milestone's unmerged implementation:
-git switch feature/p0.4-elevenlabs
+git switch feature/p0.5-openai
 pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-Open **http://127.0.0.1:5173**. Vite proxies `/api` to **http://127.0.0.1:3001**; the footer and Settings show backend connectivity. Both servers bind to loopback. Stop both with Ctrl+C.
+Open **http://127.0.0.1:5173/content** for Content Engine, `/studio` for Voice Studio, `/library` for saved assets and `/economy` for costs. The backend binds to `127.0.0.1:3001`; Vite proxies `/api`. Health: `curl http://127.0.0.1:3001/api/health`. Stop with Ctrl+C. Restart an existing dev process after changing server configuration rather than starting a second one.
 
-No `.env` is required. To customize server logging or configuration:
+The dashboard works with no keys. Local production editing/saving needs only `LOCAL_ACCESS_TOKEN`; paid providers are optional. Keep the owner's **existing** `apps/api/.env`, ElevenLabs settings, local token and `.data/` intact. Do not overwrite them from the example. For a fresh setup only:
 
 ```sh
-cp .env.example apps/api/.env
+cp -n .env.example apps/api/.env
+chmod 600 apps/api/.env
+node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
 ```
 
-The API loads `.env` from its working directory (`apps/api` when launched through pnpm). Supported values are documented in the example and validated before listening, with invalid values redacted. `API_HOST` only accepts `127.0.0.1` or `::1`; `API_PORT` accepts integers 1024–65535. Defaults are `127.0.0.1:3001`, `NODE_ENV=development`, `LOG_LEVEL=info`. If changing the host/port, also update the Vite development/preview proxies and Playwright readiness URL. Never put secrets in `VITE_*` variables. Environment files are ignored; examples contain no credentials.
+Set the generated separate value as `LOCAL_ACCESS_TOKEN` in the ignored file. Enter only that local token in the UI. Never use a provider key as the local token, put keys in `VITE_*`, or share them through chat. Tokens stay in browser memory, not localStorage, cookies or URLs. Production content and narration are private local files; only preferences persist in browser storage.
 
-Useful endpoints:
+## OpenAI setup and model selection
 
-```sh
-curl http://127.0.0.1:3001/api/health
-curl http://127.0.0.1:3001/api/channels
-curl http://127.0.0.1:3001/api/integrations
+Append these values to **`apps/api/.env` locally**, preserving all existing entries:
+
+```dotenv
+OPENAI_API_KEY=your_key_set_only_in_this_local_file
+OPENAI_ENABLE_GENERATION=false
+OPENAI_MODELS=gpt-6.1-terra
+OPENAI_MAX_INPUT_TOKENS=16000
+OPENAI_MAX_OUTPUT_TOKENS=6000
+OPENAI_MAX_REQUEST_USD=0.10
+OPENAI_MONTHLY_BUDGET_USD=1.00
+OPENAI_TIMEOUT_MS=90000
+CONTENT_DATA_DIR=.data/content
 ```
 
-## Production build and local PWA installation
+Use a separate OpenAI API key with model/Responses permissions and API billing access. ChatGPT Plus does **not establish** that API credits are available; no account balance is assumed or displayed. Restart the API, unlock Content Engine with the existing local token, select a model and click **Verify OpenAI connection**. This uses read-only model retrieval, not a paid generation, and does not prove generation permission or billing access.
 
-```sh
-pnpm build
-# Terminal 1
-pnpm --filter @content-studio/api start
-# Terminal 2
-pnpm --filter @content-studio/web preview
+`OPENAI_MODELS` is a comma-separated allowlist. The default `gpt-6.1-terra` supports Responses structured output and efficient natural writing. Current official pricing is documented in [COSTS.md](docs/COSTS.md). For another model configure `OPENAI_PRICING_JSON` with **every selected model's** rates, source and date; a supplied map replaces the defaults:
+
+```dotenv
+OPENAI_PRICING_JSON={"gpt-6.1-terra":{"inputUsdPerMillion":1,"outputUsdPerMillion":5,"inputReservationMultiplier":2.5,"source":"https://developers.openai.com/api/docs/models/gpt-6.1-terra","date":"2026-11-29"}}
 ```
 
-Open **http://127.0.0.1:4173**. This is local preview, not public hosting. Use the browser's install icon/menu, or the **Install app** button when Chromium offers it. Safari on iOS uses **Share → Add to Home Screen**. The service worker is enabled for production builds only. An update prompt lets you choose when to reload.
+Prices must be positive, documented at an official OpenAI HTTPS source and no more than 90 days old. Missing/stale pricing blocks spending. Custom models must support the Responses API and strict JSON Schema; prefer a model ID that matches the returned model identifier. No capability or price is inferred from a name. Rates are operator-maintained, not a live billing quote.
 
-The precached app shell, routes, icons and demo fixtures work offline after the first successful visit. API responses are never cached; offline mode reports the backend unavailable and offers retry. Browser installation prompts vary by platform. On a physical mobile device installation requires a future HTTPS environment; this milestone validates mobile Chromium emulation on loopback and does not deploy or expose the unauthenticated app.
+## Working with productions
 
-## Validation
+Enter an idea and use **Create manual draft**, or (when explicitly enabled) **Review AI generation**. Channel defaults provide English, cinematic nature documentary tone for Extraordinary Earth, 45 seconds, Shorts/Reels, 9:16 and responsible hooks/storytelling/visual planning. Change language, platform, duration, tone/style/instructions and save them as channel defaults. Optional default voice IDs are stored per channel and used only if available.
+
+Generated packages include concept, narration, scene-by-scene prompts/timing, both platform metadata sets and factual/quality review notes. Facts are **not independently verified**. Narration metrics are derived locally at an approximate 140 words/minute; timing/coverage checks reject invalid generated plans without a paid retry. Owner edits can be saved with warnings. Never repeat footage just to cover an excessive script.
+
+Save appends immutable content versions. Reopen a production or older content version, edit, save a new version and mark draft/in review/owner-ready. Brief/status are current production metadata; content versions preserve past packages. JSON includes saved history and a separately labelled editor draft; Markdown is a readable complete editor package. Copy buttons operate per section. Limits: 50 versions per production, 2 MiB per stored document, 1000 records per category and a conservative 100 MiB store cap. There is no archive/delete UI yet.
+
+**Save & send narration to Voice Studio** saves the current version and transfers the complete editable script plus production/version/channel references in memory. It does not verify ElevenLabs or generate audio automatically. Long narration is never truncated or split into paid calls: edit it explicitly or deliberately adjust the TTS limit. Generated audio keeps its originating production/version reference and appears in Library when saved.
+
+## One minimal owner-approved live OpenAI smoke test
+
+No paid OpenAI call was performed during implementation. Only when you approve the spend:
+
+1. Complete read-only verification with `OPENAI_ENABLE_GENERATION=false`.
+2. Set `OPENAI_ENABLE_GENERATION=true` locally, keep a small monthly/per-request cap, restart the API and reload the browser. The default ceiling reserves **USD 0.07**, not a billing quote.
+3. Unlock Content Engine, enter one short nature topic, select a 15-second target and the configured model. Click **Review AI generation**, inspect model/token/cost ceilings, then **Confirm & generate package** exactly once.
+4. Inspect factual warnings, timing, local save/reopen and JSON/Markdown exports. Compare token usage with Economy; actual billing remains unavailable. A refusal, timeout, malformed output or failed local write may still cost money and must not be resent blindly.
+5. Optionally transfer the narration to Voice Studio to inspect the handoff. **Do not generate paid ElevenLabs audio again for P0.5.**
+6. Set `OPENAI_ENABLE_GENERATION=false` and restart the API afterwards.
+
+## Spending controls and local recovery
+
+One OpenAI operation runs at a time, with no queue or automatic retries. Input uses a conservative complete-payload UTF-8 byte bound plus framing allowance; output is capped through `max_output_tokens`, including reasoning. A durable USD reservation is written before dispatch using the entire configured input/output limits. Default input pricing includes a 2.5× allowance for possible cache writes; receipts use the same conservative ceiling. Provider token counts, token-based USD estimates, reservations and actual billing (`unavailable`) are kept distinct. No tools or external research calls are enabled.
+
+The monthly budget is UTC-calendar based across this local content directory, including all channels. Unknown outcomes and absent usage retain the full reservation. A UUID and keyed fingerprint block repeats across restarts. Identical brief/model/production combinations remain blocked; no retry override is offered. Model/token-limit breaches block further generation in the current budget period pending owner review. Do not reset the ledger to bypass a reservation.
+
+`CONTENT_DATA_DIR` is private and separate from `VOICE_DATA_DIR`. A directory lock serializes writes and paid budget reservations across local processes. A crashed process leaves a stale `.write-lock` intentionally: stop the API, back up the **entire** content directory, inspect request records and provider usage, reconcile outcomes/budget, then remove only the stale lock once reviewed. Preserve request records and `.fingerprint-key`. No automatic stale-lock recovery is attempted. Local monthly controls do not replace provider-side project/key quotas or real billing review.
+
+## Validation policy
 
 ```sh
-pnpm exec playwright install chromium
-# Linux CI: pnpm exec playwright install --with-deps chromium
 pnpm check
+# Targeted P0.5 browser integrity/handoff flow (after pnpm build):
+pnpm exec playwright install chromium
+pnpm exec playwright test tests/e2e/content.spec.ts --project desktop
+# Explicit full regression, only when warranted:
+pnpm check:full
 ```
 
-`pnpm check` runs ESLint, strict type checking, Vitest, all workspace production builds, and Playwright against the **built app and real local backend**. The smoke suite owns ports 3001 and 4173; stop preview servers before running it.
+Regular delivery/CI runs ESLint, strict type checking, targeted critical mocked tests and production builds. It does not repeatedly run visual/navigation suites. Existing tests remain; GitHub Actions **Full regression (manual)** is dispatched on demand. Browser tests use isolated ports **5301/5273**, with provider keys blank and paid generation disabled; they leave the owner's dev server running. Failure artifacts are saved by the manual workflow. Never use paid APIs in tests. See [QUALITY.md](docs/QUALITY.md) and [STATUS.md](docs/STATUS.md) for actual evidence.
 
-Individual commands: `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`, `pnpm test:e2e`. `pnpm format` formats application/configuration sources. GitHub Actions runs the same checks and saves browser failure artifacts. [STATUS.md](docs/STATUS.md) records actual results and limitations.
+## Production PWA preview
+
+Run `pnpm build`, then `pnpm --filter @content-studio/api start` and `pnpm --filter @content-studio/web preview` in separate terminals; open **http://127.0.0.1:4173**. Do not run a second API on an occupied port. Install through the browser menu (Safari: Share → Add to Home Screen). The worker precaches only static assets; authenticated production packages, balances, prompts and audio are never cached. No public deployment, Supabase, rendering or publishing is included.
 
 ## Workspace structure
 
-| Package                 | Responsibility                                                                             |
-| ----------------------- | ------------------------------------------------------------------------------------------ |
-| `apps/web`              | Vue 3, Vite, strict TypeScript, Pinia, Router, Tailwind 4 and PWA                          |
-| `apps/api`              | Fastify on Node 22; validated environment, protected local voice API and filesystem assets |
-| `apps/worker`           | Future job envelope/handler contracts; no running queue or jobs                            |
-| `packages/core`         | Shared Zod schemas, channels, product modules and voice contracts                          |
-| `packages/integrations` | Real ElevenLabs adapter, typed errors and future-provider mocks                            |
-
-Theme/channel preferences are browser-local. Generated audio and non-script metadata persist on the API computer in the ignored data directory. Voice Studio uses separate local token authorization; workspace user authentication, Supabase, rendering, scheduling, publishing and public deployment remain deferred. Other providers are mocks. OpenAI integration has not started.
+`apps/web` is Vue/Vite/Pinia/Router/Tailwind/PWA; `apps/api` owns local authorization, providers and private filesystem stores; `apps/worker` remains inactive; `packages/core` holds shared schemas and content/export logic; `packages/integrations` holds the server-only ElevenLabs/OpenAI adapters and future-provider mocks.
 
 ## ElevenLabs local configuration
 
@@ -115,18 +137,9 @@ The local token remains only in application memory. Refreshing the page or choos
 
 Use a key allowed to list voices and models, read subscription data if desired, and perform Text to Speech for generation. Restricted/expired keys or IP restrictions are reported safely. A provider account's plan does not guarantee all voices, models or endpoints are available. Configure a small provider-side key credit quota as an additional spending bound if the account supports it.
 
-## Owner-only short live smoke test (not run by this implementation)
+## P0.4 owner verification
 
-Only perform this when you explicitly approve the credit spend:
-
-1. Complete read-only verification with generation still disabled. Check your actual account/key permissions and provider balance.
-2. Set `ELEVENLABS_ENABLE_GENERATION=true` locally and optionally `TTS_MAX_CHARACTERS=100`; restart the API and reload the browser.
-3. Unlock Voice Studio again. Select an available standard-rate voice and a TTS model. Enter **`Hello from Extraordinary Earth.`** (31 characters).
-4. Click **Review generation**, inspect the voice/model/character count/estimate, then click **Confirm & generate** exactly once. An unavailable estimate is not a promise of a free request.
-5. Play the MP3, verify its measured duration, **Download MP3**, and **Save to local library**. The saved asset appears in Library. Check generation history and actual provider usage; the subscription snapshot may lag.
-6. Set `ELEVENLABS_ENABLE_GENERATION=false` and restore the desired character limit; restart the API. Keep generated files and the ledger private.
-
-No live verification or paid generation was performed during implementation. Automated tests substitute provider responses and original silence MP3 fixtures; their balances/audio are not account evidence.
+On 2026-11-29 the owner confirmed local startup, token authorization, ElevenLabs connection and voice/model retrieval; real audio generation appears to work. Download, persistence and exact credit consumption remain independently unverified. The owner accepts this scope and approved P0.4. **Do not repeat paid ElevenLabs generation for P0.5.**
 
 ## Usage, local storage and duplicate protection
 
@@ -142,13 +155,6 @@ This is a single-user, single-API-process local tool. The token, exact Host/Orig
 
 ## Project source of truth
 
-- [Product](docs/PRODUCT.md)
-- [Architecture](docs/ARCHITECTURE.md)
-- [Data model](docs/DATA_MODEL.md)
-- [Roadmap](docs/BACKLOG.md)
-- [Integrations](docs/INTEGRATIONS.md)
-- [Decisions](docs/DECISIONS.md)
-- [Costs](docs/COSTS.md)
-- [Quality](docs/QUALITY.md)
-- [Status](docs/STATUS.md)
-- [Development instructions](AGENTS.md)
+See [AGENTS.md](AGENTS.md), [Product](docs/PRODUCT.md), [Architecture](docs/ARCHITECTURE.md), [Data model](docs/DATA_MODEL.md), [Roadmap](docs/BACKLOG.md), [Integrations](docs/INTEGRATIONS.md), [Decisions](docs/DECISIONS.md), [Costs](docs/COSTS.md), [Quality](docs/QUALITY.md) and [Status](docs/STATUS.md).
+
+Stop at P0.5. Google Flow/Veo integration has not begun.

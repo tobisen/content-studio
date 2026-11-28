@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useWorkspace } from '../stores/workspace'
 import AppIcon from '../components/AppIcon.vue'
+import ContentEconomy from '../components/ContentEconomy.vue'
 const workspace = useWorkspace()
 </script>
 <template>
@@ -164,6 +165,7 @@ const workspace = useWorkspace()
       <p>Integration statuses will appear when the local backend is connected.</p>
     </div>
   </section>
+  <ContentEconomy />
   <section class="card settings-card install-help">
     <AppIcon name="download" :size="24" />
     <div>

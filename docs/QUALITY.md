@@ -1,19 +1,21 @@
 # Quality and release gates
 
-Strict TS, lint, unit tests, integration tests with mocked providers, Playwright desktop/mobile smoke tests, production build and CI. Test secret isolation, invalid input, errors and retries. Later test RLS, idempotent publishing, budget caps and emergency stop. Media QC: format, resolution, duration, audio level, narration alignment, captions, visual artifacts, facts, originality, rights and platform disclosure. Failed mandatory checks block publication. Human review initially required. Report actual test commands/results; distinguish mock and live verification.
+## Permanent MVP strategy (P0.5 onward)
 
-## P0.3 automated release gates
+Before delivery always run ESLint, strict TypeScript checking, production build and targeted tests for changed critical functionality. Favor working functionality, security, cost control and development speed. Never sacrifice critical safety/correctness for speed.
 
-`pnpm check` runs ESLint with zero warnings, strict `tsc`/`vue-tsc` for every workspace and test configuration, Vitest, production builds and Playwright. Unit/API tests cover schema rejection, environment validation/redaction, loopback configuration, health and mock responses, absent write endpoints/CORS, provider errors/unknown usage, fetch validation, storage failure and Pinia state/recovery.
+Prioritize integration boundaries, credentials, cost reservations/limits, data integrity, duplicates, business logic and publishing/automation safety. Reduce tests of visual components, basic navigation, simple forms, placeholders, demonstration data and temporary UI. Preserve useful tests; avoid redundant implementation-mirroring tests.
 
-Playwright starts the production API and Vite preview with isolated ownership of ports 3001/4173. Desktop Chromium and Pixel 7 Chromium emulation exercise navigation for all product modules, demo labels, channel/theme persistence, deep links/404, provider status and failed API recovery. PWA checks validate manifest fields and PNG dimensions, registration/control, Chromium's desktop installability audit, offline app reload and absence of API responses in caches. Mobile drawer keyboard dismissal/focus return has a separate mobile-only test. Native iOS installation and physical-device behavior are not verified.
+During development run affected tests. Do not repeatedly execute the entire suite. Full E2E/regression runs are for major milestones or significant regression risk, not an automatic PR requirement. `pnpm check`/regular CI run lint, types, `test:critical` and build. `pnpm check:full` and the manually dispatched **Full regression (manual)** workflow preserve the full unit/E2E gate. Add new critical suites to `test:critical` as milestones introduce them.
 
-GitHub Actions runs the same gates on Node 22 with a frozen pnpm lockfile, installs Chromium and uploads traces/screenshots/report on failure. Test results actually observed are recorded in STATUS.md. No live external provider tests are part of foundation.
+## Mock-only automation
 
-## P0.4 validation gates
+Never perform paid calls in automated tests. Vitest blocks unexpected global fetches; provider tests inject mocked HTTP responses and isolated temporary storage. Playwright blanks both provider keys, disables generation and intercepts configured scenarios. Browser servers use 5301/5273, preserving the owner's running dev server. No fixture balance/audio/package is live-account evidence.
 
-Foundation checks remain enabled. New provider/API tests use injected fetch stubs, temporary private directories and an original 0.52-second silence MP3. A Vitest setup guard fails unexpected global fetch calls. Playwright explicitly blanks provider credentials and disables generation on its real production API; configured Voice Studio scenarios intercept local voice endpoints with fixtures. CI requires no secrets and cannot perform paid synthesis.
+P0.5 critical coverage: strict Responses output, token/deadline/error handling, auth/secret isolation, current pricing, consent ceilings, durable reservations, monthly cap, unknown outcomes, duplicate/restart/concurrency behavior, content versions/conflicts/exports and production/audio associations. One focused browser flow verifies edit → save/reopen → JSON/Markdown → complete narration handoff with no paid audio and no silent truncation. Existing ElevenLabs safety tests run because its association boundary changed. Full visual/navigation regression is intentionally not required for P0.5.
 
-Coverage includes successful MP3 generation/duration/read/save/history; invalid input and unsupported settings; absent credentials and disabled generation; restricted subscription permission; authentication, quotas, rate limits and upstream failures; timeouts and uncertain outcomes; duplicate IDs/content and restart persistence; bounded concurrency; full local storage and post-paid disk failure; Host/Origin/Fetch Metadata/token authorization; redacted errors, API outputs, disk records and usage logs; and browser confirmation/cancel, playback/download, saved assets, usage availability and no automatic paid retry.
+## Content quality
 
-The original desktop/mobile navigation, themes, channels, backend recovery, PWA installability/offline tests remain. Native iOS and real-account ElevenLabs behavior are not claimed. Record only final observed results in STATUS.md. Passing mocks does not verify owner key entitlements or real billing.
+AI facts are unverified. Generated plans must cover narration once, sequentially, with scene totals close to target and a reasonable estimated narration duration. Owner edits may retain warnings for review. Real narration pace varies by language/voice; verify actual audio/footage before render. Never loop footage to cover an excessive script. Later publishing gates must check facts, rights, format, captions, audio, originality and owner approval. No publishing is implemented here.
+
+Record actual commands/results and manual verification gaps in STATUS.md, distinguishing owner reports, mocks and independently observed live results.

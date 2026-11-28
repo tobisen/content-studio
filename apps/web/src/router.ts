@@ -21,8 +21,20 @@ export const router = createRouter({
       component: () => import('./views/VoiceStudioView.vue'),
       meta: { title: 'Studio' },
     },
+    {
+      path: '/content',
+      name: 'content',
+      component: () => import('./views/ContentEngineView.vue'),
+      meta: { title: 'Content Engine' },
+    },
+    {
+      path: '/economy',
+      name: 'economy',
+      component: () => import('./views/EconomyView.vue'),
+      meta: { title: 'Economy' },
+    },
     ...moduleDefinitions
-      .filter((module) => !['overview', 'settings', 'studio'].includes(module.id))
+      .filter((module) => !['overview', 'settings', 'studio', 'economy'].includes(module.id))
       .map((module) => ({
         path: `/${module.id}`,
         name: module.id,
