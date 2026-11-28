@@ -1,0 +1,2 @@
+# Status — 2026-11-28
+Repository private and GitHub access verified. Google AI Pro confirmed; ElevenLabs API key created by owner, no live API test. Flow direct API/credit reuse unverified. Product and architecture baseline documented. No app code or infrastructure provisioned yet. Next: P0.3 Foundation. Open questions: hosting, exact API entitlements and budget, OAuth permissions. Update after each reviewed milestone.
