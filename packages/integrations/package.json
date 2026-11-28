@@ -1,6 +1,6 @@
 {
   "name": "@content-studio/integrations",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "type": "module",
   "exports": "./src/index.ts",
@@ -9,6 +9,7 @@
     "build": "tsc --outDir dist --declaration"
   },
   "dependencies": {
-    "@content-studio/core": "workspace:*"
+    "@content-studio/core": "workspace:*",
+    "zod": "^4.1.12"
   }
 }

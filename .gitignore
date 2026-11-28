@@ -11,3 +11,6 @@ test-results/
 .DS_Store
 .pnpm-store/
 *.tsbuildinfo
+
+# Private generated audio and metadata (never commit).
+.data/

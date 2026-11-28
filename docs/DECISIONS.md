@@ -13,3 +13,15 @@ Accepted working baseline: private repository, PWA, Vue/Vite/TypeScript, first c
 - Providers expose capability/status/usage and typed errors. Foundation adapters only report not configured; there is no network generation. A future speech interface is a contract, not ElevenLabs integration.
 - PWA precaches static app assets and demo content only; exclude API navigation fallbacks and runtime caching. Prompt for app updates rather than force a reload.
 - Future modules have navigable, honest availability states. Library and Studio include read-only samples/workflow context; no placeholder action suggests media generation or publishing works.
+
+## P0.4 decisions — 2026-11-28
+
+- Merge P0.3 only after verifying PR #1 head equals approved `1a545a20d0ce1581b52724e38e1ebd51942eddb5` and CI succeeds. Merged as `ad06d5d46bf04fb45e125c1f252e8c457d6a19f4`; P0.4 branches from that main.
+- Implement the official HTTP API with native fetch rather than introducing implicit SDK retries. Use official voices v2, models/subscription v1 and bounded MP3 TTS. Never call the provider from the browser.
+- Separate provider API key from local authorization token. Require loopback Host, allowed Origin, Fetch Metadata checks and Bearer authorization for protected data and mutations. Generation remains disabled unless explicitly enabled locally.
+- Connection status is cached configuration/last verification, not a live call on app load. Report resource permissions independently; synthesis permission stays unverified until an explicit generation attempt.
+- Use durable local filesystem records and HMAC fingerprints before paid calls. Reserve request IDs exclusively and fingerprints atomically. Block ambiguous repeats instead of risking paid retries. Credential rotation does not reset fingerprints.
+- Generate one MP3 at a time; bound provider concurrency, timeouts, response sizes, text and local storage. No paid retries or background generation. Keep worker contracts inactive.
+- Measure actual MP3 duration locally. Save returned MP3s immediately for recovery; an explicit saved flag makes assets visible in Library. Keep plaintext scripts out of history and usage logs.
+- Estimate credits only with returned model rates and known standard-rate voices. Show custom/unknown pricing as unavailable. Keep optional provider `character-cost`, estimates and account balance snapshots separate.
+- Real-account entitlements and paid smoke testing remain owner tasks: no owner key was accessed and no live provider calls were made during implementation. Stop before OpenAI.

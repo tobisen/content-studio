@@ -30,7 +30,7 @@ describe('shared boundaries', () => {
         id: 'x',
         name: 'x',
         capabilities: [],
-        status: 'connected',
+        status: 'invalid-status',
         mode: 'mock',
         message: '',
       }).success,

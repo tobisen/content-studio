@@ -15,8 +15,14 @@ export const router = createRouter({
       component: () => import('./views/SettingsView.vue'),
       meta: { title: 'Settings' },
     },
+    {
+      path: '/studio',
+      name: 'studio',
+      component: () => import('./views/VoiceStudioView.vue'),
+      meta: { title: 'Studio' },
+    },
     ...moduleDefinitions
-      .filter((module) => !['overview', 'settings'].includes(module.id))
+      .filter((module) => !['overview', 'settings', 'studio'].includes(module.id))
       .map((module) => ({
         path: `/${module.id}`,
         name: module.id,

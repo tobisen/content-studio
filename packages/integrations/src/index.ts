@@ -1,5 +1,20 @@
 import type { Capability, ProviderStatus } from '@content-studio/core'
-export type ProviderErrorCode = 'NOT_CONFIGURED' | 'UNSUPPORTED' | 'RATE_LIMITED' | 'UNAVAILABLE'
+export type ProviderErrorCode =
+  | 'NOT_CONFIGURED'
+  | 'UNSUPPORTED'
+  | 'RATE_LIMITED'
+  | 'UNAVAILABLE'
+  | 'AUTHENTICATION'
+  | 'FORBIDDEN'
+  | 'CREDITS_EXHAUSTED'
+  | 'TIMEOUT'
+  | 'BUSY'
+  | 'INVALID_INPUT'
+  | 'DISABLED'
+  | 'DUPLICATE'
+  | 'UNAUTHORIZED'
+  | 'STORAGE'
+  | 'UNKNOWN_OUTCOME'
 export class ProviderError extends Error {
   constructor(
     public readonly code: ProviderErrorCode,
@@ -59,3 +74,5 @@ export function createMockProviders(): ProviderAdapter[] {
     new MockProvider('ffmpeg', 'FFmpeg', ['rendering']),
   ]
 }
+
+export * from './elevenlabs/provider.js'
