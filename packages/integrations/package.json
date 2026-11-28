@@ -1,0 +1,14 @@
+{
+  "name": "@content-studio/integrations",
+  "version": "0.3.0",
+  "private": true,
+  "type": "module",
+  "exports": "./src/index.ts",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "build": "tsc --outDir dist --declaration"
+  },
+  "dependencies": {
+    "@content-studio/core": "workspace:*"
+  }
+}

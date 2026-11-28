@@ -1,0 +1,10 @@
+{
+  "name": "@content-studio/worker",
+  "version": "0.3.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc --outDir dist --declaration",
+    "typecheck": "tsc --noEmit"
+  }
+}
