@@ -1,0 +1,2 @@
+# Decisions
+Accepted working baseline: private repository, PWA, Vue/Vite/TypeScript, first channel Extraordinary Earth, staged development, separate production/publication, human approval before live publishing. Proposed defaults: pnpm monorepo, English UI, dark/light themes, Node worker, Supabase later, FFmpeg, provider adapters. Defer hosting, paid APIs, exact queue implementation and database migrations until relevant milestones. No assumption that Flow credits transfer to API. Review decisions with owner before costly or irreversible changes.
