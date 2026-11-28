@@ -1,4 +1,5 @@
 import { defineConfig } from 'vite'
+import { fileURLToPath } from 'node:url'
 import vue from '@vitejs/plugin-vue'
 import tailwindcss from '@tailwindcss/vite'
 import { VitePWA } from 'vite-plugin-pwa'
@@ -47,6 +48,18 @@ export default defineConfig({
       },
     }),
   ],
-  server: { port: 5173, strictPort: true, proxy: { '/api': apiTarget } },
+  server: {
+    port: 5173,
+    strictPort: true,
+    proxy: { '/api': apiTarget },
+    fs: {
+      allow: [
+        fileURLToPath(new URL('.', import.meta.url)),
+        fileURLToPath(new URL('../../packages/core', import.meta.url)),
+        fileURLToPath(new URL('../../node_modules', import.meta.url)),
+      ],
+      deny: ['**/.env', '**/.env.*', '**/.git/**', '**/.data/**', '**/*.{crt,pem}'],
+    },
+  },
   preview: { port: 4173, strictPort: true, proxy: { '/api': apiTarget } },
 })

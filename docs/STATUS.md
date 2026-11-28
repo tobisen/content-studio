@@ -24,17 +24,18 @@ Existing local environment configuration and generated voice assets were preserv
 
 Local: macOS, Node 22.23.5, pnpm 9.15.4. No dependencies were added. Full regression was deliberately **not** run during P0.5, following the owner-approved policy.
 
-| Command/check          | Observed result                                                                                                                                                                              |
-| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `pnpm check`           | Passed: lint, types, critical mocked tests, production builds                                                                                                                                |
-| `pnpm lint`            | Passed, zero warnings                                                                                                                                                                        |
-| `pnpm typecheck`       | Passed across all packages and test/tool configuration                                                                                                                                       |
-| `pnpm test:critical`   | **105 tests passed in 6 critical suites**                                                                                                                                                    |
-| `pnpm build`           | All workspace builds passed; web/PWA and production Node ESM API generated                                                                                                                   |
-| Focused browser flow   | `pnpm exec playwright test tests/e2e/content.spec.ts --project desktop`: passed; create/mock-generation → edit → version/save/reopen → JSON/Markdown → full narration handoff, no paid audio |
-| `git diff --check`     | Passed                                                                                                                                                                                       |
-| Regular GitHub Actions | Lightweight workflow implemented; hosted result is recorded in PR checks                                                                                                                     |
-| Full regression        | Preserved as `pnpm check:full` / manual workflow; not executed for this milestone                                                                                                            |
+| Command/check               | Observed result                                                                                                                                                                              |
+| --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm check`                | Passed: lint, types, critical mocked tests, production builds                                                                                                                                |
+| `pnpm lint`                 | Passed, zero warnings                                                                                                                                                                        |
+| `pnpm typecheck`            | Passed across all packages and test/tool configuration                                                                                                                                       |
+| `pnpm test:critical`        | **105 tests passed in 6 critical suites**                                                                                                                                                    |
+| `pnpm build`                | All workspace builds passed; web/PWA and production Node ESM API generated                                                                                                                   |
+| Focused browser flow        | `pnpm exec playwright test tests/e2e/content.spec.ts --project desktop`: passed; create/mock-generation → edit → version/save/reopen → JSON/Markdown → full narration handoff, no paid audio |
+| Development file boundaries | Isolated Vite server: backend source and synthetic private `.data` file returned HTTP 403; Content Engine mounted with zero browser errors. Synthetic file removed.                          |
+| `git diff --check`          | Passed                                                                                                                                                                                       |
+| Regular GitHub Actions      | Lightweight workflow implemented; hosted result is recorded in PR checks                                                                                                                     |
+| Full regression             | Preserved as `pnpm check:full` / manual workflow; not executed for this milestone                                                                                                            |
 
 Critical coverage includes API/schema errors, read-only verification, absent/invalid credentials, deadlines, no retries, concurrency, pricing freshness/absence, consent ceilings, budget exhaustion, pending/timeout reservations, overrun stop, duplicate/restart safety, save conflicts and persistence, exports, narration coverage and valid/forged production/audio associations. Existing ElevenLabs critical safety tests passed with mocked MP3 responses. All provider responses in automation are mocked; no paid OpenAI call or repeated paid ElevenLabs call was made.
 
