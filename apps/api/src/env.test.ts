@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { parseEnv } from './env'
 describe('server environment', () => {
   it('starts without secrets and defaults to loopback', () => {
-    expect(parseEnv({})).toEqual({
+    expect(parseEnv({})).toMatchObject({
       NODE_ENV: 'development',
       API_HOST: '127.0.0.1',
       API_PORT: 3001,
@@ -29,5 +29,23 @@ describe('server environment', () => {
     } catch (error) {
       expect(String(error)).not.toContain('secret-sentinel')
     }
+  })
+})
+
+describe('ElevenLabs safety configuration', () => {
+  it('defaults to no paid generation and 500 characters', () => {
+    const env = parseEnv({})
+    expect(env.ELEVENLABS_ENABLE_GENERATION).toBe(false)
+    expect(env.TTS_MAX_CHARACTERS).toBe(500)
+  })
+  it.each([
+    { ELEVENLABS_ENABLE_GENERATION: 'true' },
+    { ELEVENLABS_ENABLE_GENERATION: '1' },
+    { LOCAL_ACCESS_TOKEN: 'short' },
+    { TTS_MAX_CHARACTERS: '5001' },
+    { ELEVENLABS_MAX_CONCURRENT: '0' },
+    { LOCAL_ALLOWED_ORIGINS: 'https://remote.test' },
+  ])('rejects unsafe or invalid configuration %j', (input) => {
+    expect(() => parseEnv(input)).toThrow('Invalid server configuration')
   })
 })

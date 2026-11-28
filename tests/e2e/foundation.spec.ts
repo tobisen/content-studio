@@ -29,7 +29,11 @@ test('every product module is reachable through responsive navigation', async ({
       })
       .click()
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(
-      module.id === 'overview' ? 'Let’s tell a great story.' : module.name,
+      module.id === 'overview'
+        ? 'Let’s tell a great story.'
+        : module.id === 'studio'
+          ? 'Voice Studio'
+          : module.name,
     )
     await expect(page).toHaveURL(module.id === 'overview' ? /\/$/ : new RegExp(`/${module.id}$`))
     if (isMobile)
@@ -67,14 +71,14 @@ test('integration status comes from backend and recovers from an outage', async 
   await page.unroute('**/api/**')
   await page.getByRole('button', { name: 'Check connection' }).click()
   await expect(page.getByRole('heading', { name: 'ElevenLabs', exact: true })).toBeVisible()
-  await expect(page.getByText('Not connected', { exact: true })).toHaveCount(7)
-  await expect(page.getByText('Mock adapter · no live usage', { exact: true })).toHaveCount(7)
+  await expect(page.getByText('Not connected', { exact: true })).toHaveCount(6)
+  await expect(page.getByText('Mock adapter · no live usage', { exact: true })).toHaveCount(6)
 })
 test('deep links and missing pages have a useful destination', async ({ page }) => {
   await page.goto('/studio')
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Studio')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Voice Studio')
   await page.reload()
-  await expect(page.getByText('From an idea to a story', { exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Voice Studio', exact: true })).toBeVisible()
   await page.goto('/missing-page')
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Page not found')
   await page.getByRole('link', { name: 'Back to overview' }).click()

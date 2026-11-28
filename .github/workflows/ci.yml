@@ -1,7 +1,7 @@
-name: Foundation CI
+name: Content Studio CI
 on:
   push:
-    branches: [main, feature/p0.3-foundation]
+    branches: [main, 'feature/**']
   pull_request:
     branches: [main]
 permissions:

@@ -75,7 +75,7 @@ export const healthSchema = z.object({
   status: z.literal('ok'),
   service: z.literal('content-studio-api'),
   version: z.string(),
-  mode: z.literal('local-demo'),
+  mode: z.literal('local-workspace'),
 })
 export type Health = z.infer<typeof healthSchema>
 export const capabilitySchema = z.enum([
@@ -92,13 +92,15 @@ export const providerStatusSchema = z.object({
   id: z.string(),
   name: z.string(),
   capabilities: z.array(capabilitySchema),
-  status: z.literal('not-configured'),
-  mode: z.literal('mock'),
+  status: z.enum(['not-configured', 'unverified', 'connected', 'limited', 'unavailable']),
+  mode: z.enum(['mock', 'live']),
   message: z.string(),
 })
 export type ProviderStatus = z.infer<typeof providerStatusSchema>
 export const integrationsSchema = z.object({
-  mode: z.literal('demonstration'),
+  mode: z.enum(['demonstration', 'mixed']),
   providers: z.array(providerStatusSchema),
 })
 export const channelsResponseSchema = z.object({ channels: z.array(channelSchema) })
+
+export * from './voice.js'

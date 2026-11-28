@@ -19,7 +19,7 @@ beforeEach(() => {
     status: 'ok',
     service: 'content-studio-api',
     version: '0.3.0',
-    mode: 'local-demo',
+    mode: 'local-workspace',
   })
   vi.mocked(api.channels).mockResolvedValue({ channels })
   vi.mocked(api.integrations).mockResolvedValue({ mode: 'demonstration', providers: [] })

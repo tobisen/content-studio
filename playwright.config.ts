@@ -20,6 +20,12 @@ export default defineConfig({
   webServer: [
     {
       command: 'pnpm --filter @content-studio/api start',
+      env: {
+        NODE_ENV: 'test',
+        ELEVENLABS_API_KEY: '',
+        LOCAL_ACCESS_TOKEN: '',
+        ELEVENLABS_ENABLE_GENERATION: 'false',
+      },
       url: 'http://127.0.0.1:3001/api/health',
       reuseExistingServer: false,
       timeout: 30000,

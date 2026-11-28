@@ -87,7 +87,7 @@ const workspace = useWorkspace()
       <p role="status">
         {{
           workspace.connection === 'connected'
-            ? 'Connected to the Content Studio API · local demo mode'
+            ? 'Connected to the Content Studio API · local workspace'
             : workspace.connection === 'checking'
               ? 'Checking local API…'
               : workspace.connectionError
@@ -107,9 +107,12 @@ const workspace = useWorkspace()
     <div class="section-header">
       <div>
         <h2>Integrations</h2>
-        <p>Provider readiness from the local API. No live calls, credentials or paid usage.</p>
+        <p>
+          ElevenLabs connection state and mock readiness for future providers. Verification is
+          explicit.
+        </p>
       </div>
-      <span class="badge neutral">Status only</span>
+      <span class="badge neutral">Local integrations</span>
     </div>
     <div v-if="workspace.connection === 'connected'" class="integration-grid">
       <article
@@ -119,7 +122,19 @@ const workspace = useWorkspace()
       >
         <div class="integration-top">
           <span class="provider-avatar">{{ provider.name.slice(0, 2) }}</span>
-          <span class="badge neutral">Not connected</span>
+          <span class="badge neutral">
+            {{
+              provider.mode === 'mock'
+                ? 'Not connected'
+                : {
+                    'not-configured': 'Not configured',
+                    unverified: 'Not verified',
+                    connected: 'Connected',
+                    limited: 'Limited permissions',
+                    unavailable: 'Unavailable',
+                  }[provider.status]
+            }}
+          </span>
         </div>
         <h3>{{ provider.name }}</h3>
         <div class="capabilities">
@@ -128,9 +143,16 @@ const workspace = useWorkspace()
           </span>
         </div>
         <p>{{ provider.message }}</p>
+        <RouterLink v-if="provider.id === 'elevenlabs'" to="/studio" class="text-link">
+          Open Voice Studio
+        </RouterLink>
         <div class="integration-footer">
           <span class="status-dot"></span>
-          Mock adapter · no live usage
+          {{
+            provider.mode === 'mock'
+              ? 'Mock adapter · no live usage'
+              : 'Real adapter · generation requires approval'
+          }}
         </div>
       </article>
     </div>

@@ -15,7 +15,7 @@ describe('local API', () => {
   it('returns typed health with no-store headers', async () => {
     const response = await app().inject({ method: 'GET', url: '/api/health' })
     expect(response.statusCode).toBe(200)
-    expect(healthSchema.parse(response.json()).mode).toBe('local-demo')
+    expect(healthSchema.parse(response.json()).mode).toBe('local-workspace')
     expect(response.headers['cache-control']).toBe('no-store')
     expect(response.headers['x-content-type-options']).toBe('nosniff')
   })
@@ -26,13 +26,9 @@ describe('local API', () => {
     )
     expect(channelResult.channels[0]?.name).toBe('Extraordinary Earth')
     const result = integrationsSchema.parse((await instance.inject('/api/integrations')).json())
-    expect(result.mode).toBe('demonstration')
+    expect(result.mode).toBe('mixed')
     expect(result.providers).toHaveLength(7)
-    expect(
-      result.providers.every(
-        (provider) => provider.mode === 'mock' && provider.status === 'not-configured',
-      ),
-    ).toBe(true)
+    expect(result.providers.every((provider) => provider.status === 'not-configured')).toBe(true)
   })
   it('has no write or generation endpoints and enables no cross-origin access', async () => {
     const instance = app()

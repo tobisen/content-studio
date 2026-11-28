@@ -134,7 +134,7 @@ onUnmounted(() => mobileQuery.removeEventListener('change', onViewportChange))
             <br />
             worth sharing.
           </p>
-          <span class="badge neutral">Foundation · P0.3</span>
+          <span class="badge neutral">Foundation ready</span>
         </div>
         <RouterLink to="/settings" class="nav-link" @click="onNavigate">
           <AppIcon name="settings" />
@@ -143,7 +143,7 @@ onUnmounted(() => mobileQuery.removeEventListener('change', onViewportChange))
         <div class="local-label">
           <span class="status-dot" :class="workspace.connection"></span>
           Local workspace
-          <span class="version">v0.3</span>
+          <span class="version">v0.4</span>
         </div>
       </div>
     </aside>
@@ -167,7 +167,15 @@ onUnmounted(() => mobileQuery.removeEventListener('change', onViewportChange))
           </span>
         </div>
         <div class="topbar-actions">
-          <span class="badge demo-badge">Demo mode</span>
+          <span class="badge demo-badge">
+            {{
+              route.name === 'overview'
+                ? 'Demo mode'
+                : route.name === 'studio'
+                  ? 'Local studio'
+                  : 'Local workspace'
+            }}
+          </span>
           <PwaControls />
           <button
             class="icon-button"

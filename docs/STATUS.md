@@ -1,52 +1,53 @@
 # Status — 2026-11-28
 
-## P0.3 Foundation — implemented, awaiting review
+## P0.3 — approved and merged
 
-Feature branch: `feature/p0.3-foundation`, created from latest `main` at `a565ab8`. The application runs locally; no hosting, database or external integration has been provisioned.
+Verified PR #1 remained open/mergeable, its head exactly matched owner-reviewed `1a545a20d0ce1581b52724e38e1ebd51942eddb5`, and its hosted Foundation CI run [46195843314](https://github.com/tobisen/content-studio/actions/runs/46195843314) had succeeded. Merged with an expected-head SHA guard as `ad06d5d46bf04fb45e125c1f252e8c457d6a19f4`. Updated local main by fast-forward and created `feature/p0.4-elevenlabs` from that commit. No unreviewed P0.3 changes were merged.
 
-Implemented:
+## P0.4 ElevenLabs — implemented, awaiting review
 
-- pnpm monorepo with Vue 3/Vite, strict TypeScript, Pinia, Router and Tailwind 4.
-- Responsive desktop/mobile shell, English UI, professional light/dark themes, accessible mobile navigation and browser-local theme/channel persistence.
-- Extraordinary Earth as initial channel; explicitly labelled sample workspace exercises channel switching.
-- Navigation to all nine PRODUCT.md modules. Working Overview and Settings; other modules state availability and milestone, with read-only Library samples and Studio workflow context.
-- Fictional metrics, production queue, sample-period chart and illustrative USD costs, clearly labelled as demonstration data.
-- Node/Fastify health, channels and mock provider status endpoints, frontend validation/connectivity, loading/error states and retry.
-- Validated server environment, loopback-only bind configuration, no-store API responses, ignored `.env` files and credential-free examples.
-- Provider capability/status/usage/error interfaces, seven mock status adapters and inactive worker contracts. No live provider calls.
-- Production PWA manifest, 192/512px PNG and maskable icons, service worker, offline app shell and update/install UX. API paths/responses excluded from caching.
-- GitHub Actions validation with frozen lockfile, Chromium tests and failure artifacts.
+- Real server-only ElevenLabs HTTP adapter: explicit read-only verification, independent permission/capability reporting, paginated voices, supported TTS models/settings and subscription/credit snapshots when permitted.
+- MP3 generation with Zod validation, default 500-character cap, configurable limits/deadlines, bounded provider concurrency and one generation at a time. No automatic paid retries or page-load generation.
+- A separate local Bearer token, exact loopback Host/Origin checks and Fetch Metadata guard protect voice operations and audio/history. Provider key never reaches the browser. Live generation defaults disabled and requires explicit local enablement plus UI confirmation.
+- Durable private filesystem UUID records and persistent HMAC fingerprints are reserved before dispatch. Successful replay returns the original result; conflicting or identical duplicate submissions and uncertain outcomes stay blocked, including across restarts.
+- Voice Studio has voice/model selectors, script/counter, applicable controls, conservative estimates, a spending confirmation dialog, loading/errors, playback, measured MP3 duration, download, local saving/history and optional remaining account credits.
+- Library shows actual saved local audio separately from fictional production samples. Settings shows ElevenLabs configured/verified/limited/unavailable state; other providers remain labelled mocks.
+- Usage audit events and disk records retain model/count/timestamp/state/optional reported usage, never plaintext scripts, keys, local tokens or raw sensitive provider responses.
+- Original navigation, channels, themes, dashboard, API connectivity and static-only PWA behavior remain intact. All relevant docs and local/owner smoke instructions updated.
 
 ## Observed validation
 
-Executed locally on macOS with Node **22.23.5**, pnpm **9.15.4** and Playwright Chromium. A temporary Node 22 toolchain was used because the host default was Node 20; system Node was not changed.
+Local toolchain: macOS, Node **22.23.5**, pnpm **9.15.4**, Playwright Chromium. A temporary Node 22 toolchain was used; system Node was not changed.
 
-| Check                                      | Actual result                                                                                                            |
-| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------ |
-| `pnpm install --frozen-lockfile --offline` | Passed after initial registry installation; lockfile up to date                                                          |
-| `pnpm check`                               | Passed end to end on final application sources                                                                           |
-| ESLint (`pnpm lint`)                       | Passed, zero warnings                                                                                                    |
-| Strict type checking (`pnpm typecheck`)    | Passed for all five packages plus test/tool configuration                                                                |
-| Vitest (`pnpm test`)                       | 7 files, **25 tests passed**                                                                                             |
-| Production build (`pnpm build`)            | All five workspace packages passed; Vue static app/PWA and Node ESM API generated                                        |
-| Playwright (`pnpm test:e2e`)               | **13 passed, 1 intentional skip**: desktop copy of the mobile-only drawer test                                           |
-| Chromium PWA installability                | Desktop CDP audit returned no installability errors; manifest and actual PNG dimensions passed                           |
-| Offline/cache behavior                     | Offline app reload passed on desktop and mobile; API unavailable/retry state passed; no `/api` responses found in caches |
-| `pnpm dev`                                 | Both loopback servers started; browser connected through Vite proxy to the actual API                                    |
-| Visual inspection                          | Desktop light/dark and 390px mobile layouts captured and inspected; mobile notice spacing refined                        |
-| `pnpm audit --prod`                        | No known production dependency vulnerabilities reported                                                                  |
-| `git diff --check`                         | Passed                                                                                                                   |
+| Check                                      | Observed result                                                                                                                                                                                       |
+| ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm install --frozen-lockfile --offline` | Passed; lockfile up to date                                                                                                                                                                           |
+| `pnpm check`                               | Passed end to end on final application sources                                                                                                                                                        |
+| ESLint                                     | Passed with zero warnings                                                                                                                                                                             |
+| Strict type checking                       | Passed across all five packages and tool/test configuration                                                                                                                                           |
+| Vitest                                     | **82 tests passed in 10 files**                                                                                                                                                                       |
+| Production build                           | Passed for all workspace packages; Vue/PWA and bundled Node ESM API generated                                                                                                                         |
+| Playwright desktop/mobile                  | **21 passed, 1 intentional desktop skip** of the mobile-only drawer test                                                                                                                              |
+| PWA                                        | Chromium installability, offline reload and API cache exclusion checks passed                                                                                                                         |
+| Voice browser coverage                     | Explicit confirm/cancel; actual fixture playback/duration; MP3 download; saved Library access; model controls; unavailable usage; rate limit with no retry; no-key application                        |
+| Backend/provider coverage                  | Success, invalid inputs, missing key, disabled flag, permissions, exhausted credits, rate limit, provider failures, timeouts, duplicates/restarts, concurrency, storage failures and secret isolation |
+| Visual review                              | Desktop dark and 390px mobile light inspected with intercepted fixtures only; no live account evidence                                                                                                |
+| `pnpm audit --prod`                        | No known production dependency vulnerabilities reported                                                                                                                                               |
+| `git diff --check`                         | Passed                                                                                                                                                                                                |
 
-Initial validation exposed a missing explicit Workbox runtime dependency, a tsup CLI configuration issue and a mobile drawer remaining open when selecting the current route. All were fixed before the successful final gate. Upstream Zod comments produce two harmless Rollup annotation warnings; builds succeed. The browser harness prints inherited color-environment warnings; tests succeed. Hosted CI results are available in the pull request checks; local results above are directly observed.
+Automated tests never use an owner key: Vitest guards unexpected global fetches, provider tests inject mocked fetch responses and temporary directories, and browser tests blank the production API's credentials/enable flag while intercepting configured voice scenarios. The MP3 is an original silence fixture; fixture balances are not real account data. Hosted CI runs the same gates; its result is reported in the PR checks.
 
-## Remaining limitations and milestone boundary
+Initial validation found a Vue confirmation handler build issue, selector label issues and a mobile test navigation issue; they were fixed before delivery. Upstream Zod annotation comments still produce non-failing Rollup warnings; inherited browser color flags produce non-failing harness warnings.
 
-- No authentication, authorization, Supabase, content database, editable productions, file import, render, schedule or publication. Keep the application local-only.
-- Library/Studio examples are fictional and read-only. Other future module functionality remains planned, not implemented. Only theme/channel preferences persist.
-- All providers remain not configured. No actual account entitlements, quotas, voice access, API costs, OAuth permissions, Flow credit reuse or external connectivity were verified.
-- Worker package has contracts only; no durable queue, retry engine, leases or execution exists yet.
-- Browser installation was verified through Chromium's audit and offline behavior; native installer acceptance, physical mobile devices and iOS/Safari were not tested. Mobile smoke coverage uses Pixel 7 Chromium emulation.
-- Service worker/installability requires the production build. Development mode does not register a worker. No public deployment was performed.
-- P0.1 API feasibility questions remain open. Google AI Pro is owner-confirmed and an ElevenLabs key was previously created, but neither was used here.
+## Limits and live verification
 
-**Stop at P0.3. P0.4 ElevenLabs implementation has not begun.** Next action is owner review of this milestone's PR; do not merge or advance without review.
+- **No live ElevenLabs read or paid generation was performed.** The owner key was not accessed. Actual key scopes, account entitlements, voices/models, account balance, real MP3 output and billing remain unverified. README contains exact local setup and a one-request, 31-character owner-approved smoke procedure.
+- Unknown credit estimates and absent `character-cost` headers remain unavailable. Account usage is a timestamped snapshot; provider billing remains authoritative. No monetary monthly budget is enforced.
+- Duplicate protection is deliberately conservative, including failed identical requests. There is no automatic resend, retry override or uncertain-outcome reconciliation endpoint. Check the provider dashboard before deliberately changing input for another take. Keep the ledger and fingerprint key intact.
+- Filesystem persistence is for one local API process and one owner, not distributed exactly-once execution, multi-user access or Supabase. History displays the latest 100 per channel; storage stops at 1000 attempt records or quota. No asset deletion/archiving UI exists yet.
+- Streaming, voice cloning, audio effects, dictionaries and optional clone strength are not implemented. Unknown model families use provider defaults; provider validation remains authoritative.
+- Provider-side retention follows account settings. Local history/logs omit text, but audio necessarily contains narration. No zero-retention entitlement is assumed.
+- Native iOS and physical-device installation remain untested; mobile coverage is Chromium emulation. No public deployment, workspace authentication, queue, FFmpeg or publishing is included.
+- P0.1 account/API feasibility questions remain open for future providers. Google AI Pro is owner-confirmed; Flow credit reuse and OAuth permissions remain unverified.
+
+**Stop at P0.4. OpenAI integration has not begun. Do not merge P0.4 without review.**

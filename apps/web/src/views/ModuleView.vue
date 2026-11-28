@@ -4,6 +4,7 @@ import { useRoute } from 'vue-router'
 import { moduleDefinitions } from '@content-studio/core'
 import { demoProductions } from '../lib/demo'
 import AppIcon from '../components/AppIcon.vue'
+import LocalAudioAssets from '../components/LocalAudioAssets.vue'
 const route = useRoute()
 const module = computed(() => moduleDefinitions.find((item) => item.id === route.name)!)
 const steps = [
@@ -31,10 +32,12 @@ const steps = [
     </h2>
     <p>
       This module’s workspace is ready. {{ module.description }} will be implemented in future
-      milestones. No production actions are available in P0.3.
+      milestones. Voice Studio provides bounded narration in P0.4; other production features remain
+      planned.
     </p>
     <RouterLink to="/" class="button secondary">Back to overview</RouterLink>
   </section>
+  <LocalAudioAssets v-if="module.id === 'library'" />
   <section v-if="module.id === 'library'" class="card settings-card">
     <div class="section-header">
       <div>
