@@ -1,0 +1,33 @@
+import { describe, expect, it } from 'vitest'
+import { parseEnv } from './env'
+describe('server environment', () => {
+  it('starts without secrets and defaults to loopback', () => {
+    expect(parseEnv({})).toEqual({
+      NODE_ENV: 'development',
+      API_HOST: '127.0.0.1',
+      API_PORT: 3001,
+      LOG_LEVEL: 'info',
+    })
+    expect(parseEnv({ API_PORT: '4000', API_HOST: '::1' }).API_PORT).toBe(4000)
+  })
+  it.each([
+    { API_PORT: 'abc' },
+    { API_PORT: '' },
+    { API_PORT: '80' },
+    { API_PORT: '65536' },
+    { API_PORT: '3.4' },
+    { API_HOST: '0.0.0.0' },
+    { NODE_ENV: 'invalid' },
+    { LOG_LEVEL: 'verbose' },
+  ])('rejects invalid configuration %j', (input) => {
+    expect(() => parseEnv(input)).toThrow('Invalid server configuration')
+  })
+  it('redacts invalid configuration values', () => {
+    expect(() => parseEnv({ API_HOST: 'secret-sentinel' })).toThrow('API_HOST')
+    try {
+      parseEnv({ API_HOST: 'secret-sentinel' })
+    } catch (error) {
+      expect(String(error)).not.toContain('secret-sentinel')
+    }
+  })
+})
