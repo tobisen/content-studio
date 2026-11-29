@@ -1,5 +1,28 @@
 # Decisions
 
+## P0.6.2.2 owner-assisted control discovery — 2026-11-29
+
+- Owner confirms access/injection/export now works; two nontruncated v1 reports found only videos (883 scanned/13 videos; 969/15). Treat this as owner evidence, not our inspection of their authenticated DOM. Production-control identity remains unknown.
+- Investigate exclusions rather than raise the element cap: old English-only semantics, dropped unknown controls, header/nav exclusion, light DOM and video sample competition. V2 recognizes Swedish/English, keeps unknowns/aggregates, prioritizes editors/controls, traverses bounded accessible open shadows/same-origin HTTPS Flow frames and discloses boundaries/limits.
+- Explicitly requested picker is a narrow temporary DOM/focus exception to read-only scans: shield/highlight, suppression of selection click/keyboard, fixed categories + random nonce, Escape/cancel/blur/pagehide/30 s cleanup and 500 ms trailing-click drain. No control activation or arbitrary JS/selectors/messages. Pairing/permissions/context guard both execution and result; no new browser permission.
+- Export only closed-vocabulary structure and four bounded ancestors; owner category does not assert semantic verification. No raw HTML/IDs/classes/labels/values/private URLs. Richer v2 report export cap is 50,000 characters; candidate/structure caps remain 1,000 each, report 40 controls/four video samples. Reports expire after two minutes.
+- Actual editor behavior, accepted input events/read-back and applicable automation permission remain unresolved. Document candidate native/editable-host investigation; ship no insertion/setter/event dispatch, private APIs, automatic generation/spending or P0.7. Retain secure pairing, optional Flow-only access, copy/import and all existing data. Continue existing PR #6, no merge.
+
+## P0.6.2 owner-reported tab access fix — 2026-11-29
+
+- Fix on existing feature branch/PR #6, without merging or starting P0.7. Owner observed unavailable tab URL/diagnostic failure beside authenticated Flow. Reproduced with Chrome 159.0.8154.6 real native action: automatic panel opening showed the panel but withheld URL access.
+- Disable automatic action-panel behavior; normal action.onClicked opens the window's native panel and grants temporary activeTab. Use explicit panel-window tab lookup; no broad tabs permission, cached URLs or message bridge.
+- Provide fixed optional flow.google.com host access requested only by an explicit button/Chrome consent, plus revocation. Preserve local auth/session/data and distinguish saved Chrome permission lifetime from 30-minute pairing. No automatic generation/spend or Google API/auth extraction.
+- Return distinct static codes for missing permission, unavailable tab/URL, unsupported origin, injection failure, timeout, schema/context failure and denied/failed consent. Never copy raw Chrome exceptions into UI.
+- Test native toolbar/side-panel execution, retention/revocation/restoration and actual compiled diagnostic on offline DOM. Headless consent is left pending, not auto-approved; owner tests Allow/Cancel/revoke. Prior normal-extension-tab/mocked tests alone were insufficient evidence for this reported lifecycle bug.
+
+## P0.6.2 — 2026-11-29
+
+- Verified PR #5 at approved `938fc29805c931bec8ba1ffb07a51e5e87e90ee1`, successful CI 46254066591, and both available local isolated browser smokes before the owner-approved merge. Merged with expected-head protection as `34c17916a4faf32fbc37207f66074668aa684301`; updated main and created `feature/p0.6.2-flow-interaction`. Authenticated Flow was not verified.
+- Public application remains sign-in-only in research. Official creation docs describe standard video mode/model/ratio/count/length controls, not their actual DOM. Follow the requested fallback: owner-triggered sanitized diagnostics using scripting with activeTab and independent main-frame/origin guards, no Google host grant or page mutations. Export only canonical labels/roles/types; no arbitrary page text/values/URLs/credentials. Bound scans/results/time and discard on context change.
+- Keep prompt insertion, actual settings read/apply, generation monitoring and download observation disabled until reliable UI behavior and applicable terms are verified. General terms/country variants do not establish this owner's automation entitlement. Do not invent selectors or count fixtures as live evidence.
+- Improve the supported path now: combine save/copy/preparation in existing media state, guide remaining scenes/actions with local expected settings and honestly labelled credit references, refresh clean local state on focus and support explicit single-file drop. No unrelated download association or filesystem grants; existing duplicate/quota/snapshot/review pipeline is reused. No generation, spend, retry or new subscription. Stop at P0.6.2 before rendering.
+
 ## P0.6.1 — 2026-11-29
 
 - Owner explicitly approved merging P0.6 after verification. PR #4 matched `ec4c842d21c9fae8ad650c67544218dc5b4e899b`, CI 46251013349 remained successful, and the existing isolated synthetic PNG import/review/manifest/browser smoke passed before merge. Merged with expected-head guard as `3ea16c248b7c2d0f84c7255f644180b8eb82b107`; main updated and `feature/p0.6.1-flow-companion` created. Real-media/codecs/mobile tests are still unconfirmed.

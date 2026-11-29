@@ -1,5 +1,11 @@
 # Google video feasibility — checked 2026-11-29
 
+## P0.6.2 Smart Interaction
+
+Public Flow remains sign-in-only in this environment. [Official creation instructions](https://support.google.com/flow/answer/16353334) document model/video-mode, aspect-ratio, count, length and Generate concepts, but no authenticated DOM/control contract was verified. [Official asset management](https://support.google.com/flow/answer/16935308) documents ordinary download; no stable download-to-storyboard identity or supported automatic byte-transfer API was verified.
+
+Implement the requested owner-assisted fallback: one bounded read-only scripting/activeTab diagnostic of relevant visible controls, closed-vocabulary sanitized export and explicit unsupported state. No prompt/credential/account/value/URL/network extraction, clicks or generation. Guided queue and explicit local-file drop reduce supported manual work. Actual prompt insertion, settings values/apply, generation progress/completion observation and automated transfer remain disabled/unverified; fixtures prove boundaries, not Flow compatibility. [Full current matrix, terms uncertainties and eight manual workflow stages](FLOW_COMPANION.md). Existing subscription use stays owner-controlled and the direct Google API fallback remains disabled.
+
 ## P0.6.1 extension investigation
 
 The legacy Flow URL redirects to `https://flow.google.com/`. Its unauthenticated public response has `X-Frame-Options: SAMEORIGIN`; the observed CSP headers do not contain `frame-ancestors`. Cross-origin embedding is blocked by X-Frame-Options. Use a normal Flow tab beside the extension side panel without modifying security headers. Authenticated application DOM/settings/progress/media and owner-specific automation permission remain unverified. Public robots.txt returned HTML, not a usable policy; this is not an automation grant.

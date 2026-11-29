@@ -8,7 +8,7 @@ Use Node **22.13+ (22.x recommended)** and pnpm **9.15.4**. `.nvmrc` selects Nod
 
 ```sh
 cd content-studio
-git switch feature/p0.6.1-flow-companion
+git switch feature/p0.6.2-flow-interaction
 pnpm install --frozen-lockfile
 pnpm dev
 ```
@@ -56,7 +56,7 @@ Economy/Settings show manually entered Flow activity/balance snapshots and dated
 
 Do not repeat paid OpenAI or ElevenLabs smoke tests for P0.6.
 
-## Chrome Flow Companion — P0.6.1
+## Chrome Flow Companion — P0.6.2
 
 Build with `pnpm build`. In desktop Chrome 116+, open `chrome://extensions`, enable **Developer mode**, choose **Load unpacked**, and select **`apps/extension/dist`**. Pin and click **Content Studio Companion** to open the side panel. Add only `COMPANION_EXTENSION_ID=<the ID shown in Chrome/panel>` to the existing ignored `apps/api/.env`, then restart the existing API. Preserve all other configuration and data; do not change `LOCAL_ALLOWED_ORIGINS`. Backend is fixed to `http://127.0.0.1:3001`; Media Studio links use port 5173.
 
@@ -64,7 +64,15 @@ Enter the existing **local access token** once and click **Pair local workspace*
 
 Download an existing Flow take normally, choose its local file in the panel and import into the explicitly shown scene/version. Existing size/storage/signature/duplicate checks apply; prompt snapshots and source are retained, and every new take awaits review. Open the corresponding scene in Media Studio, unlock separately, preview/select/review, then refresh panel progress. No automatic approval or generation. **Disconnect** clears panel credentials/private data and attempts server revocation; close/reload clears locally. No paid test is required.
 
-Permissions: `sidePanel`, `activeTab`, `clipboardWrite` and loopback host access only. No Google host access/content scripts/download monitoring/storage/cookies. Flow's observed public response blocks cross-origin framing with `X-Frame-Options: SAMEORIGIN`. Authenticated DOM and applicable account-specific automation permission remain unverified. [Full feasibility, security, installation and owner test instructions](docs/FLOW_COMPANION.md). Run the isolated local browser check after building with `pnpm test:extension`; it never tests the live Google service. P0.7 rendering remains outside this milestone.
+P0.6.2 adds **Copy & prepare scene**, a guided queue with remaining scenes/next action/requested settings, existing owner-entered credits and explicitly labelled estimates, and **Refresh & prepare next unfinished**. A clean panel refreshes local progress when focus returns. Drop one local downloaded file into the scene target to import without opening a file chooser; links/multiple files are rejected. Existing source/snapshot/version/duplicate/metadata/quota/review protections remain intact. Preparing saves only the existing `awaiting-generation` local stage; it never submits to Flow or claims observed generation.
+
+For owner-assisted inspection, open the authenticated Flow project, invoke the Companion toolbar icon there, expand **Inspect Flow interface safely**, and click **Inspect visible Flow controls**. Version 2 recognizes common Swedish/English labels, includes unknown interactive types and accessible open-shadow/same-origin-frame controls, prioritizes editors over video samples and reports unmatched/exclusion/limit counts. It exports only sanitized structure, never prompt/account values, HTML, URLs or credentials.
+
+Choose one of eight **Control category** options and click **Identify Flow control** to point at a visible control in Flow. A green outline shows the target; the identification click is blocked, including Generate/Download. Escape or **Cancel identification** cancels; focus loss/navigation or 30 seconds removes the temporary shield/listeners. Selection retains the shield for 500 ms to absorb trailing clicks. **Export selected control** saves sanitized structure and owner category, separate from semantic recognition. Reports clear on context/disconnect or after two minutes. Prompt insertion/settings/generation/monitoring remain disabled pending real editor and applicable-permission verification; clipboard and manual import work.
+
+Permissions: `sidePanel`, `activeTab`, `clipboardWrite`, **`scripting` for one-shot diagnostics** and loopback host access. The **0.6.2.1** access fix retained in **0.6.2.2** corrects the native toolbar-to-panel activeTab grant by using normal `action.onClicked`; no `tabs` permission is added. **Grant Flow access** explicitly asks Chrome for optional `https://flow.google.com/*` access when a fresh toolbar grant is absent. Chrome requires the owner's Allow/Cancel choice. Saved Flow access persists until revoked; it is separate from local pairing's 30-minute expiry. No broad hosts, registered background content scripts, download monitoring, storage or cookies.
+
+For **0.6.2.2**, rebuild, click **Reload** at `chrome://extensions`, close the old panel, activate the Flow project and click the Companion toolbar icon. Re-pair if needed, then check the tab/inspect. Use **Grant Flow access** only if needed, approving flow.google.com alone; **Revoke saved Flow access** removes that saved grant. No API/env/data changes or restart are needed for this fix. [Exact reload/picker instructions, privacy boundaries, future insertion investigation and capability matrix](docs/FLOW_COMPANION.md). `pnpm test:extension` uses offline fixtures and isolated backends, including the actual native toolbar/side-panel renderer. Owner confirmed live injection and two v1 exports (883/13 and 969/15 scanned elements/videos); real production-control recognition and picker compatibility remain owner checks. No spending or P0.7 rendering is introduced.
 
 ## OpenAI setup and model selection
 

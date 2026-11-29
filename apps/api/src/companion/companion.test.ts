@@ -99,6 +99,84 @@ async function setup(id = extensionId) {
   return { app, post, pair, paired, session, headers, production, origin, open, upload }
 }
 describe('Companion scoped local authorization and media integrity', () => {
+  it('persists preparation for only the chosen scene with revision checks and no claimed generation', async () => {
+    const { post, headers, origin, open, upload } = await setup()
+    const before = await open()
+    const prepared = await post(
+      '/api/companion/prepare',
+      { origin, baseRevision: before.revision },
+      headers,
+    )
+    expect(prepared.statusCode).toBe(200)
+    expect(prepared.json().scenes[0]).toMatchObject({
+      sceneId: 'scene-1',
+      status: 'awaiting-generation',
+      ready: false,
+      selectedAssetId: null,
+    })
+    expect(prepared.json().scenes[1]).toEqual(before.scenes[1])
+    const revision = prepared.json().revision
+    expect(
+      (await post('/api/companion/prepare', { origin, baseRevision: before.revision }, headers))
+        .statusCode,
+    ).toBe(409)
+    expect(
+      (
+        await post(
+          '/api/companion/prepare',
+          { origin, baseRevision: revision, status: 'approved' },
+          headers,
+        )
+      ).statusCode,
+    ).toBe(422)
+    expect(
+      (
+        await post(
+          '/api/companion/prepare',
+          { origin: { ...origin, sceneId: 'scene-12' }, baseRevision: revision },
+          headers,
+        )
+      ).statusCode,
+    ).toBe(422)
+    expect(
+      (
+        await post(
+          '/api/companion/prepare',
+          { origin, baseRevision: revision },
+          { ...headers, origin: 'https://flow.google.com' },
+        )
+      ).statusCode,
+    ).toBe(401)
+    expect((await upload(revision)).statusCode).toBe(200)
+    expect(
+      (
+        await post(
+          '/api/companion/prepare',
+          { origin, baseRevision: (await open()).revision },
+          headers,
+        )
+      ).statusCode,
+    ).toBe(422)
+    expect(fetch).not.toHaveBeenCalled()
+  })
+  it('returns existing owner-entered credit records and dated estimate rates, without live balance or settings claims', async () => {
+    const { post, headers, origin } = await setup()
+    const input = {
+      ...origin,
+      id: 'acef1234-1234-4234-8234-123456789abc',
+      model: 'Veo 3.1 Lite',
+      durationSeconds: 8,
+      generations: 1,
+      confirmedCredits: 10,
+    }
+    expect((await post('/api/media/flow/usage', input)).statusCode).toBe(200)
+    const result = await post('/api/companion/workspace', {}, headers)
+    expect(result.json().flowRates.length).toBeGreaterThan(0)
+    expect(result.json().flowUsage[0]).toMatchObject({ ...origin, confirmedCredits: 10 })
+    expect(result.json()).not.toHaveProperty('liveBalance')
+    expect(result.json()).not.toHaveProperty('verifiedSettings')
+    expect(fetch).not.toHaveBeenCalled()
+  })
   it('pairs only explicitly configured IDs; validates configuration', async () => {
     expect((await setup('')).paired.statusCode).toBe(401)
     for (const value of [

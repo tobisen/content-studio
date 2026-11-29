@@ -1,5 +1,23 @@
 # Quality and release gates
 
+## P0.6.2.2 control-discovery gates
+
+Critical controller tests cover fixed category/random nonce and isolated main-frame arguments, access/origin/category refusal, nonce-only cancellation, late-result rejection, closed schemas/category matching and bounded 31 s timeout with no selection retry. Existing pairing/client/import/permission tests remain required. Browser fixtures cover native click/double-click/key suppression without generation, highlight, multiline contenteditable preservation, English/Swedish semantics, unknown controls, header/nav controls, editor-before-video budget ordering, exclusions, open/closed shadows, same/cross-origin frames, sensitive refusal, origin/operation/session guards, Escape/cancel/focus/page lifecycle and 30 s expiry/cleanup. Every Flow URL serves an offline fixture; no owner profile, live Google request or credits.
+
+The actual toolbar/native-panel test also starts the **compiled production picker** through its UI, selects Generate using native pointer input without activating it, and cancels using Escape. This exercises Chrome serialization, focus and permission lifecycle, not only page.evaluate or mocked APIs. Actual owner Flow controls/picker behavior still need the exact checks in [FLOW_COMPANION.md](FLOW_COMPANION.md). Two owner v1 exports verify access/injection/export only; they do not verify this new picker or prompt insertion. No insertion experiment or paid test is authorized here.
+
+## P0.6.2 access-fix regression
+
+`tests/extension/access.spec.ts` invokes Chrome's real Extensions.triggerAction on a tab target and attaches to the native side-panel renderer through public CDP. No Chrome API mocks or normal extension-tab substitution in this test. A disposable copy changes only the loopback API/CSP origin to isolated 5303; all Flow navigation serves offline fixtures. The test checks no initial access, real toolbar grant, native lookup/actual production diagnostic, same-origin retention, cross-origin revocation, typed fallback and toolbar restoration. It also starts the real optional-host request and verifies it is ungranted while Chrome consent is pending. Native Allow/Cancel completion remains explicitly manual, not automatically accepted in the harness. No owner Chrome profile/server or live Google page is used.
+
+Critical access tests separately cover exact optional scope, direct gesture request ordering, denied/failed prompts, owning-window lookup, absent grant/tab/URL, unsupported origin, sanitized script failures, timeout and response validation. Existing paired import/queue tests remain in the focused browser run. No unrelated full regression required.
+
+## P0.6.2 targeted gates
+
+Add diagnostic boundary tests to lightweight critical CI: active origin/path, isolated main-frame target, no credentials/production arguments, cancellation before/after injection, changed tab/document, strict sanitized response/origin, timeout and no retry. API/core tests cover revision-safe selected-scene preparation, denial of forged statuses/approval/invalid scene/wrong Origin/selected takes, existing credit provenance and guided readiness/review transitions.
+
+Focused Chromium fixtures exercise textarea/contenteditable/custom roles without changing prompt contents or submitting, password/email/username/account/raw-value/URL exclusion, exact origin self-guards, report/scan bounds and safe unknown-interface behavior. Every fixture request is intercepted before network, including synthetically named Flow URLs; these tests never load the real Flow editor. The existing unpacked-extension smoke is extended for prepare/copy, unsupported diagnostic fallback, real isolated file-drop import, chooser duplicate rejection, URL-drop refusal, explicit owner-review-to-next-scene synchronization and unchanged pairing/reload/disconnect. Authenticated injection/export/editor/settings/progress/download/native Chrome behavior remain owner verification; no live fixture is claimed.
+
 ## P0.6.1 targeted gates
 
 New critical suites cover configured exact extension Origin/Host, local-token pairing, disabled default, invalid IDs/messages/contracts, bounded pairing/session expiry/revocation, unchanged existing authorization, no access to general/paid routes, no secret leakage/provider calls, optimistic scene prompt updates, exact import snapshots, changed-version separation and duplicate rejection. Extension client tests pin the origin, reject redirects, omit ambient cookies, clear credentials/abort requests, validate file/scene boundaries and preserve safe manual fallbacks. Manifest tests guard minimum permissions and absence of content scripts/external messaging/Google hosts.

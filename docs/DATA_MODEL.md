@@ -1,5 +1,9 @@
 # Proposed data model (not yet implemented)
 
+## P0.6.2 guided preparation
+
+No persistent schema/database migration: preparation uses the existing scene `awaiting-generation` enum with optimistic project revision, never an observed Google operation. Guided readiness comes from selected take review plus explicit scene ready state. Workspace responses reuse existing Flow usage/rate schemas with backwards-compatible empty defaults. Diagnostic contracts are extension-local, have only enum labels/roles/types and coarse metadata, stay transient and are never stored with productions/assets. No verified Google settings or operation/download IDs are invented.
+
 ## P0.6.1 Companion addition
 
 No new production/media database or migration. Shared companion contracts validate exact production UUID, numeric immutable version and existing ordinal scene ID; prompt updates require optimistic project revision. Import checks that revision under the existing store lock and retains the selected scene's saved prompt, source and fresh in-review association. Unknown Flow model is null. The only new authorization state is ephemeral: server token hashes/expiries and the panel's scoped memory-only token, neither stored in private production files nor browser storage. Observed Google generation states are not fabricated or persisted. See [FLOW_COMPANION.md](FLOW_COMPANION.md).
