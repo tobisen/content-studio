@@ -18,6 +18,13 @@ import { voiceRequest, VoiceApiError } from '../lib/voice-api'
 import { useWorkspace } from './workspace'
 export const useVoiceStudio = defineStore('voice', () => {
   // Local authorization token is kept only in memory. Never localStorage, URLs or cookies.
+  const narrationDraft = ref<{
+    script: string
+    productionId: string
+    productionVersion: number
+    channelId: string
+    defaultVoiceId: string | null
+  } | null>(null)
   const token = ref('')
   const config = ref<VoiceConfig | null>(null)
   const verification = ref<Verification | null>(null)
@@ -209,6 +216,7 @@ export const useVoiceStudio = defineStore('voice', () => {
     audioUrl.value = ''
   }
   return {
+    narrationDraft,
     token,
     config,
     verification,

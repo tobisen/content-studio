@@ -22,7 +22,7 @@ export function authorizeVoiceRequest(request: FastifyRequest, env: ServerEnv) {
   )
     throw new ProviderError(
       'UNAUTHORIZED',
-      'This origin or host is not allowed to access the local voice API.',
+      'This origin or host is not allowed to access the local API.',
     )
   if (request.method !== 'GET' && (!origin || !env.LOCAL_ALLOWED_ORIGINS.includes(origin)))
     throw new ProviderError(
@@ -39,6 +39,6 @@ export function authorizeVoiceRequest(request: FastifyRequest, env: ServerEnv) {
   if (actual.length !== expected.length || !timingSafeEqual(actual, expected))
     throw new ProviderError(
       'UNAUTHORIZED',
-      'Unlock Voice Studio with the local access token. Do not use the ElevenLabs API key here.',
+      'Unlock the workspace with the local access token. Never enter a provider API key here.',
     )
 }

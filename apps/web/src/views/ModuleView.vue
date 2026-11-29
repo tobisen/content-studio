@@ -5,6 +5,7 @@ import { moduleDefinitions } from '@content-studio/core'
 import { demoProductions } from '../lib/demo'
 import AppIcon from '../components/AppIcon.vue'
 import LocalAudioAssets from '../components/LocalAudioAssets.vue'
+import LocalProductions from '../components/LocalProductions.vue'
 const route = useRoute()
 const module = computed(() => moduleDefinitions.find((item) => item.id === route.name)!)
 const steps = [
@@ -37,6 +38,7 @@ const steps = [
     </p>
     <RouterLink to="/" class="button secondary">Back to overview</RouterLink>
   </section>
+  <LocalProductions v-if="module.id === 'library'" />
   <LocalAudioAssets v-if="module.id === 'library'" />
   <section v-if="module.id === 'library'" class="card settings-card">
     <div class="section-header">

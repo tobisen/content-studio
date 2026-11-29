@@ -1,5 +1,5 @@
 import { characterCount, estimateCredits, generationInputSchema } from '@content-studio/core'
-import type { GenerationRecord } from '@content-studio/core'
+import type { GenerationRecord, GenerationInput } from '@content-studio/core'
 import { ElevenLabsProvider, ProviderError } from '@content-studio/integrations'
 import { parseBuffer } from 'music-metadata'
 import { VoiceStore } from './store.js'
@@ -11,6 +11,7 @@ export class VoiceService {
     readonly store: VoiceStore,
     private readonly env: ServerEnv,
     private readonly audit: (record: GenerationRecord) => void,
+    private readonly validateOrigin: (input: GenerationInput) => Promise<void> = async () => {},
   ) {}
   async generate(body: unknown): Promise<GenerationRecord> {
     const parsed = generationInputSchema.safeParse(body)
@@ -32,6 +33,7 @@ export class VoiceService {
         'DISABLED',
         'Live generation is disabled. Enable it explicitly in the local server environment before generating.',
       )
+    await this.validateOrigin(input)
     const fingerprint = await this.store.fingerprint(input)
     const previous = await this.store.get(input.requestId)
     if (previous) {
@@ -79,6 +81,8 @@ export class VoiceService {
         durationSeconds: null,
         bytes: 0,
         saved: false,
+        productionId: input.productionId,
+        productionVersion: input.productionVersion,
       }
       await this.store.reserve(record, fingerprint)
       this.audit(record)

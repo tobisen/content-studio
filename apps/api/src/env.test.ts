@@ -49,3 +49,22 @@ describe('ElevenLabs safety configuration', () => {
     expect(() => parseEnv(input)).toThrow('Invalid server configuration')
   })
 })
+
+describe('OpenAI configuration safety', () => {
+  it.each([
+    { OPENAI_ENABLE_GENERATION: 'true' },
+    { OPENAI_MONTHLY_BUDGET_USD: '0' },
+    { OPENAI_MAX_REQUEST_USD: '-1' },
+    { OPENAI_PRICING_JSON: 'private-invalid-value' },
+    { OPENAI_MAX_OUTPUT_TOKENS: '999999' },
+    { OPENAI_API_KEY: 'a'.repeat(32), LOCAL_ACCESS_TOKEN: 'a'.repeat(32) },
+  ])('rejects invalid unsafe OpenAI settings without values %j', (input) => {
+    expect(() => parseEnv(input)).toThrow('Invalid server configuration')
+    try {
+      parseEnv(input)
+    } catch (cause) {
+      expect(String(cause)).not.toContain('private-invalid-value')
+      expect(String(cause)).not.toContain('a'.repeat(32))
+    }
+  })
+})

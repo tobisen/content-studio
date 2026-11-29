@@ -104,3 +104,5 @@ export const integrationsSchema = z.object({
 export const channelsResponseSchema = z.object({ channels: z.array(channelSchema) })
 
 export * from './voice.js'
+
+export * from './content.js'

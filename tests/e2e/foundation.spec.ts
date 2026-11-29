@@ -71,8 +71,8 @@ test('integration status comes from backend and recovers from an outage', async 
   await page.unroute('**/api/**')
   await page.getByRole('button', { name: 'Check connection' }).click()
   await expect(page.getByRole('heading', { name: 'ElevenLabs', exact: true })).toBeVisible()
-  await expect(page.getByText('Not connected', { exact: true })).toHaveCount(6)
-  await expect(page.getByText('Mock adapter · no live usage', { exact: true })).toHaveCount(6)
+  await expect(page.getByText('Not connected', { exact: true })).toHaveCount(5)
+  await expect(page.getByText('Mock adapter · no live usage', { exact: true })).toHaveCount(5)
 })
 test('deep links and missing pages have a useful destination', async ({ page }) => {
   await page.goto('/studio')

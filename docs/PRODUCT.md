@@ -14,6 +14,6 @@ Idea → fact-checked script → storyboard → media generation/import → audi
 
 Installable PWA, login, channel profiles, account connections, imported posts, analytics, recommendations, ideas, media import and calendar. First technical milestone is local foundation and then ElevenLabs speech proof of concept.
 
-## Implemented milestone boundary — P0.4
+## Implemented milestone boundary — P0.5
 
-P0.3 is approved and merged. Studio now provides bounded ElevenLabs narration with explicit generation approval, local history/audio playback/download and saved local Library assets. Overview metrics and sample productions remain labelled demonstration data. Broader module workflows, accounts/authentication, media rendering and publishing remain planned. No OpenAI implementation is included.
+P0.3 is approved and merged. Studio now provides bounded ElevenLabs narration with explicit generation approval, local history/audio playback/download and saved local Library assets. Overview metrics and sample productions remain labelled demonstration data. Broader module workflows, accounts/authentication, media rendering and publishing remain planned. Content Engine now creates/edits/versions/exports channel-scoped production plans and hands narration to Voice Studio without automatic audio. OpenAI generation is explicitly enabled, confirmed and budget-controlled. AI facts remain unverified. Flow/Veo integration has not begun.

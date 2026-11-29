@@ -2069,3 +2069,86 @@ main:focus {
   background-position: right 12px center;
   background-repeat: no-repeat;
 }
+.content-toolbar {
+  display: flex;
+  gap: 16px;
+  align-items: end;
+  margin-bottom: 24px;
+  flex-wrap: wrap;
+}
+.content-toolbar > label {
+  flex: 1;
+  min-width: 200px;
+}
+.content-brief,
+.content-actions {
+  margin-bottom: 24px;
+}
+.content-form-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px 20px;
+}
+.content-brief label,
+.content-actions label,
+.content-toolbar label,
+.package-fields label {
+  display: block;
+  font-size: 0.875rem;
+  font-weight: 550;
+  margin-top: 16px;
+}
+.content-brief input,
+.content-brief select,
+.content-brief textarea,
+.content-actions select,
+.content-toolbar select,
+.package-fields textarea,
+.package-fields input {
+  width: 100%;
+  display: block;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--text);
+  border-radius: 7px;
+  padding: 10px 12px;
+  margin-top: 7px;
+  font-size: 0.875rem;
+  font-weight: 400;
+  line-height: 1.7;
+}
+.content-brief textarea,
+.package-fields textarea {
+  resize: vertical;
+}
+.content-brief details {
+  margin-top: 20px;
+  font-size: 0.875rem;
+}
+.package-fields {
+  border: 0;
+  padding: 0;
+  min-width: 0;
+  display: grid;
+  gap: 24px;
+}
+.scene-editor {
+  border-top: 1px solid var(--line);
+  padding: 20px 0;
+}
+.content-actions > .section-header p {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 767px) {
+  .content-form-grid {
+    grid-template-columns: 1fr;
+  }
+  .content-actions .voice-audio-actions {
+    flex-direction: column;
+  }
+  .content-toolbar > label {
+    min-width: 0;
+    width: 100%;
+    flex-basis: 100%;
+  }
+}

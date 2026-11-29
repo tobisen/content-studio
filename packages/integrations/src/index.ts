@@ -15,6 +15,9 @@ export type ProviderErrorCode =
   | 'UNAUTHORIZED'
   | 'STORAGE'
   | 'UNKNOWN_OUTCOME'
+  | 'BUDGET'
+  | 'PRICING'
+  | 'CONFLICT'
 export class ProviderError extends Error {
   constructor(
     public readonly code: ProviderErrorCode,
@@ -76,3 +79,5 @@ export function createMockProviders(): ProviderAdapter[] {
 }
 
 export * from './elevenlabs/provider.js'
+
+export * from './openai/provider.js'
