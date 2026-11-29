@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import MediaEconomy from '../components/MediaEconomy.vue'
 import ContentEconomy from '../components/ContentEconomy.vue'
 </script>
 <template>
@@ -12,4 +13,5 @@ import ContentEconomy from '../components/ContentEconomy.vue'
     </div>
   </section>
   <ContentEconomy />
+  <MediaEconomy />
 </template>

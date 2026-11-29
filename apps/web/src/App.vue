@@ -143,7 +143,7 @@ onUnmounted(() => mobileQuery.removeEventListener('change', onViewportChange))
         <div class="local-label">
           <span class="status-dot" :class="workspace.connection"></span>
           Local workspace
-          <span class="version">v0.5</span>
+          <span class="version">v0.6</span>
         </div>
       </div>
     </aside>

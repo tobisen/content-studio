@@ -28,9 +28,17 @@ describe('local API', () => {
     const result = integrationsSchema.parse((await instance.inject('/api/integrations')).json())
     expect(result.mode).toBe('mixed')
     expect(result.providers).toHaveLength(7)
-    expect(result.providers.every((provider) => provider.status === 'not-configured')).toBe(true)
+    expect(
+      result.providers
+        .filter((p) => p.id !== 'veo')
+        .every((provider) => provider.status === 'not-configured'),
+    ).toBe(true)
+    expect(result.providers.find((p) => p.id === 'veo')).toMatchObject({
+      status: 'unavailable',
+      mode: 'live',
+    })
   })
-  it('has no write or generation endpoints and enables no cross-origin access', async () => {
+  it('has no generic generation endpoint and enables no cross-origin access', async () => {
     const instance = app()
     expect((await instance.inject({ method: 'POST', url: '/api/generate' })).statusCode).toBe(404)
     const result = await instance.inject({

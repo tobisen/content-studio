@@ -20,6 +20,10 @@ import { registerVoiceRoutes } from './voice/routes.js'
 import { ContentStore } from './content/store.js'
 import { ContentService } from './content/service.js'
 import { registerContentRoutes } from './content/routes.js'
+import { MediaStore } from './media/store.js'
+import { MediaService } from './media/service.js'
+import { registerMediaRoutes } from './media/routes.js'
+import { DisabledGoogleVideoProvider } from '@content-studio/integrations'
 import { OpenAIProvider } from '@content-studio/integrations'
 export function createApp(
   env: ServerEnv,
@@ -28,6 +32,8 @@ export function createApp(
     store?: VoiceStore
     openai?: OpenAIProvider
     contentStore?: ContentStore
+    mediaStore?: MediaStore
+    inspectMedia?: MediaService['inspect']
   } = {},
 ) {
   const app = Fastify({
@@ -94,6 +100,15 @@ export function createApp(
       }
     },
   )
+  const video = new DisabledGoogleVideoProvider()
+  const media = new MediaService(
+    dependencies.mediaStore ??
+      new MediaStore(resolve(env.MEDIA_DATA_DIR), env.MEDIA_STORAGE_MAX_BYTES),
+    content,
+    store,
+    env,
+    dependencies.inspectMedia,
+  )
   app.addHook('onSend', async (_request, reply) => {
     reply
       .header('Cache-Control', 'no-store')
@@ -146,7 +161,7 @@ export function createApp(
     healthSchema.parse({
       status: 'ok',
       service: 'content-studio-api',
-      version: '0.5.0',
+      version: '0.6.0',
       mode: 'local-workspace',
     }),
   )
@@ -157,11 +172,12 @@ export function createApp(
       providers: [
         ...(await Promise.all(
           createMockProviders()
-            .filter((item) => !['elevenlabs', 'openai'].includes(item.id))
+            .filter((item) => !['elevenlabs', 'openai', 'veo'].includes(item.id))
             .map((item) => item.getStatus()),
         )),
         await provider.getStatus(),
         await openai.getStatus(),
+        await video.getStatus(),
       ],
     }),
   )
@@ -187,6 +203,22 @@ export function createApp(
     timeoutMs: env.OPENAI_TIMEOUT_MS,
     billing: 'unavailable',
   }))
+  app.get('/api/media/config', async () => ({
+    assistedAvailable: true,
+    flowUrl: 'https://labs.google/fx/tools/flow',
+    directApi: {
+      configured: Boolean(env.GOOGLE_API_KEY),
+      verified: false,
+      generationEnabled: false,
+      supportedModels: [],
+      state: 'unsupported',
+      billing: 'Separate API billing; Flow credits are not API USD',
+    },
+    maxFileBytes: env.MEDIA_MAX_FILE_BYTES,
+    storageMaxBytes: env.MEDIA_STORAGE_MAX_BYTES,
+    flowRates: env.FLOW_PRICING_JSON,
+  }))
+  void app.register(async (scope) => registerMediaRoutes(scope, media))
   void app.register(async (scope) => registerContentRoutes(scope, content))
   void app.register(async (scope) => {
     await registerVoiceRoutes(scope, service, env)

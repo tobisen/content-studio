@@ -1,4 +1,7 @@
 import { z } from 'zod'
+import { resolve, relative, sep, isAbsolute } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { defaultFlowRates, flowRateSchema } from '@content-studio/core'
 import { defaultPricing, pricingSchema } from '@content-studio/integrations'
 const optionalSecret = z.preprocess(
   (value) => (value === '' ? undefined : value),
@@ -43,6 +46,31 @@ const envSchema = z
             .parse(value ? JSON.parse(value) : defaultPricing)
         } catch {
           ctx.addIssue({ code: 'custom', message: 'Invalid pricing configuration' })
+          return z.NEVER
+        }
+      }),
+    GOOGLE_API_KEY: optionalSecret,
+    GOOGLE_VIDEO_ENABLE_GENERATION: z.literal('false').default('false'),
+    MEDIA_DATA_DIR: z.string().min(1).default('.data/media'),
+    MEDIA_MAX_FILE_BYTES: z.coerce.number().int().min(1024).max(536870912).default(104857600),
+    MEDIA_STORAGE_MAX_BYTES: z.coerce
+      .number()
+      .int()
+      .min(1048576)
+      .max(107374182400)
+      .default(2147483648),
+    MEDIA_FFPROBE_PATH: z.string().min(1).max(1000).default('ffprobe'),
+    FLOW_PRICING_JSON: z
+      .string()
+      .optional()
+      .transform((value, ctx) => {
+        try {
+          return z
+            .array(flowRateSchema)
+            .max(10)
+            .parse(value ? JSON.parse(value) : defaultFlowRates)
+        } catch {
+          ctx.addIssue({ code: 'custom', message: 'Invalid Flow pricing' })
           return z.NEVER
         }
       }),
@@ -95,6 +123,37 @@ const envSchema = z
       ),
   })
   .superRefine((env, ctx) => {
+    const contains = (parent: string, child: string) => {
+      const rel = relative(resolve(parent), resolve(child))
+      return !rel || (rel !== '..' && !rel.startsWith(`..${sep}`) && !isAbsolute(rel))
+    }
+    const media = resolve(env.MEDIA_DATA_DIR)
+    const roots = ['../../web', '../../../packages/core', '../../../node_modules'].map((path) =>
+      fileURLToPath(new URL(path, import.meta.url)),
+    )
+    if (
+      roots.some((root) => contains(root, media)) ||
+      [env.VOICE_DATA_DIR, env.CONTENT_DATA_DIR].some(
+        (path) => contains(path, media) || contains(media, path),
+      )
+    )
+      ctx.addIssue({
+        code: 'custom',
+        path: ['MEDIA_DATA_DIR'],
+        message: 'Private media storage must be separate and outside browser roots.',
+      })
+    if (
+      env.GOOGLE_API_KEY &&
+      [env.LOCAL_ACCESS_TOKEN, env.OPENAI_API_KEY, env.ELEVENLABS_API_KEY].includes(
+        env.GOOGLE_API_KEY,
+      )
+    )
+      ctx.addIssue({
+        code: 'custom',
+        path: ['GOOGLE_API_KEY'],
+        message: 'Use separate credentials.',
+      })
+
     if (
       env.OPENAI_API_KEY &&
       [env.LOCAL_ACCESS_TOKEN, env.ELEVENLABS_API_KEY].includes(env.OPENAI_API_KEY)

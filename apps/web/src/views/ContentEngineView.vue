@@ -160,6 +160,9 @@ async function saveDefaults() {
 }
 </script>
 <template>
+  <nav class="media-actions" aria-label="Studio media navigation">
+    <RouterLink to="/studio/media" class="button secondary">Open Media Studio</RouterLink>
+  </nav>
   <section class="page-heading">
     <div>
       <p class="eyebrow">STUDIO / PLAN</p>

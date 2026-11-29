@@ -1,6 +1,6 @@
 # Content Studio
 
-Private local production PWA. P0.5 adds **Content Engine**: a channel-scoped idea → structured package → editable versions → export → Voice Studio workflow. Extraordinary Earth is the initial channel. Overview metrics and sample productions remain explicitly fictional; saved packages, audio and usage records are separate real local data.
+Private local production PWA. P0.6 adds **Media Studio** for assisted Flow prompts, private imports, scene review and assembly manifests. **Content Engine** provides a channel-scoped idea → structured package → editable versions → export → Voice Studio workflow. Extraordinary Earth is the initial channel. Overview metrics and sample productions remain explicitly fictional; saved packages, audio and usage records are separate real local data.
 
 ## Startup
 
@@ -8,12 +8,12 @@ Use Node **22.13+ (22.x recommended)** and pnpm **9.15.4**. `.nvmrc` selects Nod
 
 ```sh
 cd content-studio
-git switch feature/p0.5-openai
+git switch feature/p0.6-media-studio
 pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-Open **http://127.0.0.1:5173/content** for Content Engine, `/studio` for Voice Studio, `/library` for saved assets and `/economy` for costs. The backend binds to `127.0.0.1:3001`; Vite proxies `/api`. Health: `curl http://127.0.0.1:3001/api/health`. Stop with Ctrl+C. Restart an existing dev process after changing server configuration rather than starting a second one.
+Open **http://127.0.0.1:5173/content** for Content Engine, `/studio/media` for Media Studio, `/studio` for Voice Studio, `/library` for saved assets and `/economy` for costs. The backend binds to `127.0.0.1:3001`; Vite proxies `/api`. Health: `curl http://127.0.0.1:3001/api/health`. Stop with Ctrl+C. Restart an existing dev process after changing server configuration rather than starting a second one.
 
 The dashboard works with no keys. Local production editing/saving needs only `LOCAL_ACCESS_TOKEN`; paid providers are optional. Keep the owner's **existing** `apps/api/.env`, ElevenLabs settings, local token and `.data/` intact. Do not overwrite them from the example. For a fresh setup only:
 
@@ -24,6 +24,37 @@ node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
 ```
 
 Set the generated separate value as `LOCAL_ACCESS_TOKEN` in the ignored file. Enter only that local token in the UI. Never use a provider key as the local token, put keys in `VITE_*`, or share them through chat. Tokens stay in browser memory, not localStorage, cookies or URLs. Production content and narration are private local files; only preferences persist in browser storage.
+
+## Media Studio — Google Flow assisted (default)
+
+No Google key or extra subscription is required. Reuse your existing local token and Flow account. Preserve `apps/api/.env`, `.data/content`, `.data/voice` and all ledgers/assets. Add only missing settings if you want different defaults:
+
+```dotenv
+MEDIA_DATA_DIR=.data/media
+MEDIA_MAX_FILE_BYTES=104857600
+MEDIA_STORAGE_MAX_BYTES=2147483648
+MEDIA_FFPROBE_PATH=ffprobe
+GOOGLE_VIDEO_ENABLE_GENERATION=false
+```
+
+1. Start/restart `pnpm dev`, open **http://127.0.0.1:5173/studio/media**, and unlock with your existing **local** token. Open a saved production and version. A manual Content Engine package works without any provider key.
+2. Select a scene, edit its Flow-ready prompt, or expand the deterministic composer. Copy video/image prompts individually or all production prompts. Channel media defaults are configurable; composing never calls OpenAI.
+3. Open Flow in a new tab. Select the actual model, duration, aspect ratio and output count there. Manually generate/download with your existing subscription. Flow is outside Content Studio's control; verify its displayed cost. To test P0.6 without spending, import an existing clip or still instead.
+4. Select or drag/drop MP4, WebM, MOV, JPEG, PNG or WebP. The import saves current prompts and records a prompt snapshot. Select/preview/compare takes, enter review notes, approve/reject, then mark each structurally valid scene ready and save. Review actions also save current workspace edits.
+5. Open Library to filter channel/production/type/footage review; preview and download real assets. Demo examples remain separate. Older narration assets remain available without a production association.
+6. Choose saved narration audio from the same production/version, resolution and source-audio handling. **Save & build assembly manifest**, inspect warnings/JSON, then export. This persists a snapshot, not a rendered film. Missing/short/unapproved/wrong-ratio/unknown footage or narration keeps assembly unready. No automatic looping occurs.
+
+For video inspection install `ffprobe` separately if absent (commonly included with a local FFmpeg installation), or set `MEDIA_FFPROBE_PATH` to its executable. P0.6 invokes **inspection only**, never FFmpeg rendering/transcoding. The inspector has a 15-second timeout, bounded output and file-only protocols. Without ffprobe, supported video signatures can be imported and manually previewed, but duration/resolution/codec remain unverified and assembly readiness is blocked. Install it and click **Inspect metadata**, then review again. Image metadata comes from bounded header inspection, not full decoding or AI inspection. MOV/codec playback varies by browser/platform. Stills use planned hold duration in the future renderer.
+
+Changing a storyboard requires a new Content Engine version. New version workspaces have no selected/approved media. **Attach an existing take** explicitly reuses bytes and creates an association requiring a fresh review. Old-version manifests are not current. Exported manifests are snapshots: the P0.7 consumer must revalidate versions, revisions, reviews, files and warnings immediately before rendering.
+
+Private media is stored under `apps/api/.data/media` by default: `files/<uuid>.bin`, atomic `index.json`, and `.write-lock`. Default quota **2 GiB**, maximum file **100 MiB**; configurable bounds are 1 KiB–512 MiB/file and 1 MiB–100 GiB/store. Keep this directory separate from content/audio and outside frontend/dependency roots. Upload/download are authorized and stream on the server; browser preview uses a bounded-by-file-limit Blob in memory. There is no delete/cleanup UI. Duplicate bytes are rejected with an existing ID; explicit attachment reuses stored bytes. See [architecture](docs/ARCHITECTURE.md) for limits and recovery.
+
+Economy/Settings show manually entered Flow activity/balance snapshots and dated non-Ultra credit estimates, separate from API USD. Enter the number of actual generated outputs; a Flow request can produce multiple charged videos. Confirmed values replace estimates in summaries, not add to them. No live Flow balance or actual bill is invented.
+
+**Direct API mode is unavailable and disabled** under P0.6's documented fallback: Gemini Veo previews retired October 22, 2026. The supported replacement/Cloud migration needs a separate reliable cost/operation implementation. `GOOGLE_API_KEY` may be configured server-side for future work but is unused and never verifies or enables generation. Keep `GOOGLE_VIDEO_ENABLE_GENERATION=false`; setting `true` deliberately fails startup. No new paid subscription is needed. [Dated feasibility, capabilities, pricing and sources](docs/GOOGLE_VIDEO.md).
+
+Do not repeat paid OpenAI or ElevenLabs smoke tests for P0.6.
 
 ## OpenAI setup and model selection
 
@@ -61,9 +92,9 @@ Save appends immutable content versions. Reopen a production or older content ve
 
 **Save & send narration to Voice Studio** saves the current version and transfers the complete editable script plus production/version/channel references in memory. It does not verify ElevenLabs or generate audio automatically. Long narration is never truncated or split into paid calls: edit it explicitly or deliberately adjust the TTS limit. Generated audio keeps its originating production/version reference and appears in Library when saved.
 
-## One minimal owner-approved live OpenAI smoke test
+## Historical P0.5 OpenAI smoke instructions (do not repeat for P0.6)
 
-No paid OpenAI call was performed during implementation. Only when you approve the spend:
+The owner already verified real generation after P0.5 review. Implementation automation did not make paid calls. These instructions are retained for future owner-directed diagnostics, not P0.6 validation:
 
 1. Complete read-only verification with `OPENAI_ENABLE_GENERATION=false`.
 2. Set `OPENAI_ENABLE_GENERATION=true` locally, keep a small monthly/per-request cap, restart the API and reload the browser. The default ceiling reserves **USD 0.07**, not a billing quote.
@@ -84,14 +115,14 @@ The monthly budget is UTC-calendar based across this local content directory, in
 
 ```sh
 pnpm check
-# Targeted P0.5 browser integrity/handoff flow (after pnpm build):
+# Focused P0.6 private import/review/manifest flow (after pnpm build):
 pnpm exec playwright install chromium
-pnpm exec playwright test tests/e2e/content.spec.ts --project desktop
+pnpm exec playwright test tests/e2e/media.spec.ts --project desktop
 # Explicit full regression, only when warranted:
 pnpm check:full
 ```
 
-Regular delivery/CI runs ESLint, strict type checking, targeted critical mocked tests and production builds. It does not repeatedly run visual/navigation suites. Existing tests remain; GitHub Actions **Full regression (manual)** is dispatched on demand. Browser tests use isolated ports **5301/5273**, with provider keys blank and paid generation disabled; they leave the owner's dev server running. Failure artifacts are saved by the manual workflow. Never use paid APIs in tests. See [QUALITY.md](docs/QUALITY.md) and [STATUS.md](docs/STATUS.md) for actual evidence.
+Regular delivery/CI runs ESLint, strict type checking, targeted critical mocked tests and production builds. It does not repeatedly run visual/navigation suites. Existing tests remain; GitHub Actions **Full regression (manual)** is dispatched on demand. Browser tests use isolated ports **5301/5273** and temporary private storage with a fixture local token, with provider keys blank and paid generation disabled; they leave the owner's dev server running. Failure artifacts are saved by the manual workflow. Never use paid APIs in tests. See [QUALITY.md](docs/QUALITY.md) and [STATUS.md](docs/STATUS.md) for actual evidence.
 
 ## Production PWA preview
 
@@ -157,4 +188,4 @@ This is a single-user, single-API-process local tool. The token, exact Host/Orig
 
 See [AGENTS.md](AGENTS.md), [Product](docs/PRODUCT.md), [Architecture](docs/ARCHITECTURE.md), [Data model](docs/DATA_MODEL.md), [Roadmap](docs/BACKLOG.md), [Integrations](docs/INTEGRATIONS.md), [Decisions](docs/DECISIONS.md), [Costs](docs/COSTS.md), [Quality](docs/QUALITY.md) and [Status](docs/STATUS.md).
 
-Stop at P0.5. Google Flow/Veo integration has not begun.
+Stop at P0.6. P0.7 FFmpeg rendering has not begun.

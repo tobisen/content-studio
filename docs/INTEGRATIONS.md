@@ -28,9 +28,9 @@ Official references consulted on 2026-11-28:
 
 Implementation/testing evidence: all automated responses are mocked; original silence MP3 fixtures test actual local decoding/duration. No live account verification, permission test or paid generation was performed. See README for exact local configuration and the optional owner-approved short smoke test. Provider retention is governed by the owner's account; enterprise zero-retention is not assumed.
 
-## Other providers — unchanged/deferred
+## Other providers
 
-Google AI Pro is owner-confirmed; direct Flow API/credit reuse remains unverified. Start with manual clip import; assess official Veo API separately. No browser automation or paid generation is added.
+Google AI Pro is owner-confirmed; P0.6 now implements assisted Flow and private import. Direct API credit reuse is unverified and generation remains disabled; see the P0.6 section and dated feasibility findings. No browser automation is added.
 
 OpenAI is implemented in P0.5 as described below; real account verification remains an owner task.
 
@@ -46,4 +46,14 @@ Server-only native HTTP adapter: explicit `GET /v1/models/:id` verification and 
 
 Generation defaults disabled and requires separate local authorization, explicit enablement, UI confirmation, current pricing and durable budget/duplicate checks. Configured model allowlist defaults to `gpt-6.1-terra`, a supported efficient model as of 2026-11-29; no deprecated older default is assumed. Custom models/entitlements require owner verification and matching pricing/response identifiers. No owner OpenAI key or live paid generation was used during implementation. ChatGPT Plus is not evidence of API credits.
 
-Official sources consulted 2026-11-29: [quickstart](https://developers.openai.com/api/docs/quickstart), [Responses](https://developers.openai.com/api/reference/resources/responses/methods/create), [structured output](https://developers.openai.com/api/docs/guides/structured-outputs), [model/pricing](https://developers.openai.com/api/docs/models/gpt-6.1-terra). README provides exact configuration and an optional owner-approved minimal live test. Other providers remain deferred; P0.6 has not started.
+Official sources consulted 2026-11-29: [quickstart](https://developers.openai.com/api/docs/quickstart), [Responses](https://developers.openai.com/api/reference/resources/responses/methods/create), [structured output](https://developers.openai.com/api/docs/guides/structured-outputs), [model/pricing](https://developers.openai.com/api/docs/models/gpt-6.1-terra). README provides exact configuration and an optional owner-approved minimal live test. Other providers remain deferred; assisted Flow/media is described below. P0.7 rendering has not started.
+
+## P0.6 Google — assisted available, API disabled
+
+[GOOGLE_VIDEO.md](GOOGLE_VIDEO.md) records current official capabilities, prices, authentication, retirement/migration findings and sources checked 2026-11-29. No supported Flow-account external API/credit conversion was verified. Existing Flow subscription use remains manual; it is not interchangeable with paid Gemini/Cloud API billing.
+
+Gemini Veo preview endpoints were shut down October 22, 2026. P0.6 uses the request's fallback: `DisabledGoogleVideoProvider`, no HTTP client, typed unsupported generation/polling, unsupported verification route, empty supported-model list and no claim of live access. Optional `GOOGLE_API_KEY` stays server-side and unused. `GOOGLE_VIDEO_ENABLE_GENERATION` accepts only `false`; true fails validation. Supported Omni Interactions/Cloud Veo migration paths are documented, not silently substituted or charged. No uncertain Google generation can be created here; future reconciliation/polling must precede any adapter enablement.
+
+Flow assisted opens the official service with `noopener`/`noreferrer`, composes/copies deterministic prompts, accepts private manual imports and records owner review. No browser sessions, cookie extraction, remote imports or Flow automation. Metadata comes from signature/header/optional ffprobe inspection, not Google account APIs. No new subscription or paid test is required.
+
+Owner P0.5 evidence: startup, OpenAI connection, `gpt-6.1-terra` model access, real package generation and positive initial content assessment reported. Save/reopen, narration handoff and exact billing were not independently verified in that live test. No paid OpenAI/ElevenLabs repeat is performed for P0.6.
