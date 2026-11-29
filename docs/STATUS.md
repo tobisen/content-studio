@@ -1,5 +1,31 @@
 # Status — 2026-11-29
 
+## P0.6 completion / P0.6.1 baseline
+
+Owner explicitly approved the transition in the P0.6.1 request. PR #4 was verified unchanged at `ec4c842d21c9fae8ad650c67544218dc5b4e899b`; [CI run 46251013349](https://github.com/tobisen/content-studio/actions/runs/46251013349) was still completed/successful. Before merge, `pnpm build` and the existing isolated desktop `tests/e2e/media.spec.ts` smoke passed with a synthetic PNG and no paid generation. Merged using expected-head protection as `3ea16c248b7c2d0f84c7255f644180b8eb82b107`. Local main updated; `feature/p0.6.1-flow-companion` created from it. Real footage/codecs/physical mobile remain unconfirmed; the synthetic smoke does not establish those results.
+
+## P0.6.1 — implemented, awaiting owner review
+
+- `apps/extension`: locally loadable MV3/Vue/TypeScript/Vite extension with native Chrome Side Panel registration. Production/version/ordered scene selection, channel, planned durations, prompts, current local takes/reviews/readiness, next unfinished scene, editable/copyable prompts and corresponding Media Studio deep links. No separate production database.
+- Explicit exact-ID/Origin/loopback Host local pairing; restricted random 30-minute credentials, server-side hashes/in-memory bounded sessions, rate-limited pairing, memory-only panel authorization, disconnect/revocation and local expiry/unload clearing. Existing web/provider auth is unchanged; companion credentials fail on general/paid routes. No provider credentials in extension/Google pages or persisted browser storage. All private stores are excluded from extension source/build roots.
+- User-selected binary import through existing MediaService, with version/scene identity, source, exact saved prompt snapshot, locked expected revision, metadata/signature/quota/duplicate safeguards and fresh unapproved review. Existing Media Studio works separately and validates deep-linked scene/version/channel after its own unlock.
+- Flow adapter recognizes exact current/legacy HTTPS URLs using owner-invoked activeTab. Public investigation observed redirect to flow.google.com and X-Frame-Options SAMEORIGIN; observed CSP headers had no frame-ancestors. Public robots route returned HTML, not an automation policy. No authenticated DOM/account inspection. Prompt insertion/settings/progress/output observation and contractual permission for automation remain unknown; clipboard/manual import are the supported path.
+- Permissions: sidePanel, activeTab, clipboardWrite, 127.0.0.1 host access; code/CSP fix the backend to port 3001. No Google hosts/content scripts/scripting/cookies/download monitoring/storage/external messaging. No generation, automatic retry, polling, extra subscription, paid Google/OpenAI/ElevenLabs call, rendering or publishing. Existing API fallback and private data/ledgers preserved.
+
+Validation on Node 22.23.5 / pnpm 9.15.4: lint, strict types, **142 critical tests across 12 suites**, and all production builds passed. Targeted companion/media/env suites passed during development. The built unpacked extension passed an isolated Chromium workflow: worker/side-panel registration, real extension-Origin pairing against the isolated API, production/scenes, saved prompts, clipboard write, actual synthetic PNG import with exact scene/version/prompt snapshot, duplicate rejection, reload clearing, re-pair and disconnect clearing. Browser harness remaps fixed port 3001 to isolated 5302; the owner's server is never contacted. Lightweight hosted checks are linked from the delivery PR; no hosted success is inferred from local checks.
+
+| Final local gate                                                      | Actual result                                                                                                                                                                |
+| --------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm check`                                                          | Passed: ESLint zero warnings, strict TypeScript including browser harnesses, 142 critical tests / 12 suites, all workspace production builds including extension and PWA/API |
+| `pnpm test:extension`                                                 | Passed, 1 isolated built-extension Chromium workflow, including reload/re-pair/disconnect and actual extension Origin validation                                             |
+| `pnpm exec playwright test tests/e2e/media.spec.ts --project desktop` | Passed, 1 actual isolated API import/review/preview/reload/Library/manifest workflow; also selected an older linked version/scene despite a newer saved version              |
+| `git diff --check`                                                    | Passed                                                                                                                                                                       |
+| Full regression / live Flow / real media / mobile                     | Not run; live/physical checks remain owner tasks, no paid requests                                                                                                           |
+
+Initial Chromium harness runs timed out on an exact label lookup; diagnosis established the extension loaded/paired but the wrapped select's label included its option text. Explicit accessible names and bounded test actions fixed this; the isolated workflow then passed. A strict Zod pipeline typing error was also corrected before passing types/build. Default shell Node 20 and sandbox server-start restrictions were resolved using installed Node 22 and isolated authorized local browser processes. Existing upstream Zod annotation/color warnings are non-failing. No unrelated full regression suite was repeated.
+
+Owner verification remains: actual Chrome toolbar/native side-panel surface beside authenticated Flow, tab detection and manual paste in that account, real Flow download, real codecs/ffprobe/playback and mobile. No authenticated prompt insertion or Google automation is claimed. Applicable account/country/service-specific terms still need review; public general terms and inconclusive robots response do not grant automation permission. [FLOW_COMPANION.md](FLOW_COMPANION.md) contains actual observations, capability A–H statuses, installation/pairing, manual checks and staged next automation opportunities. Stop at P0.6.1; do not merge it without owner approval. P0.7 has not started.
+
 ## P0.5 completion / preserved baseline
 
 PR #3 was verified unchanged at approved `f1e517ce45a756d6222b15234496d4081a30424b`, with successful [CI 46202702362](https://github.com/tobisen/content-studio/actions/runs/46202702362). Merged with expected-head guard as `774c7b015ee28cf5baae9777c4dc97b6cfcf9ea2`; main updated and `feature/p0.6-media-studio` created from it.
@@ -8,7 +34,7 @@ Owner-reported live P0.5 evidence: startup, OpenAI API connection, `gpt-6.1-terr
 
 Existing API environment configuration, productions, audio assets and usage ledgers were preserved. No owner credentials were requested/read, no paid OpenAI/ElevenLabs smoke was repeated, and no Google paid request was made. Existing owner servers were left running; browser tests use isolated ports and temporary private storage.
 
-## P0.6 — implemented, awaiting review
+## P0.6 — merged; historical implementation evidence
 
 - `/studio/media` opens existing production versions/scenes, associated narration/timing/prompts, take state and progress. `/studio` remains Voice Studio; Content Engine remains functional.
 - Default **Google Flow assisted** workflow: editable deterministic channel-aware prompts, copy scene/all video/image prompts, official Flow link, owner generation/download, private drag/drop or file import, preview/compare/select/approve/reject, review notes and explicit readiness. No fake manual generating status or extra OpenAI request.
@@ -50,4 +76,4 @@ Validation found and fixed a URL version coercion bug and a Vue event expression
 - Flow credits are owner-entered/estimated, not a live allowance or API currency. Cost overview covers observed local records; the existing voice read boundary shows the latest 100 attempts/channel. Unknown values and actual billing remain unavailable.
 - No full visual/navigation regression was rerun. No Supabase/auth/deployment/queues/rendering/publishing/scheduling were added. Owner approval is needed for later merge, any future direct API billing migration or live paid tests, not to use the local assisted import workflow.
 
-**Stop at P0.6. P0.7 FFmpeg rendering has not begun.**
+**Historical P0.6 checkpoint: P0.7 FFmpeg rendering has not begun. Current work stops at P0.6.1.**

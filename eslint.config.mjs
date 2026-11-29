@@ -9,6 +9,10 @@ export default ts.config(
   ...vue.configs['flat/recommended'],
   { languageOptions: { globals: { ...globals.browser, ...globals.node } } },
   {
+    files: ['apps/extension/**/*.ts', 'apps/extension/**/*.vue'],
+    languageOptions: { globals: { chrome: 'readonly' } },
+  },
+  {
     files: ['**/*.vue'],
     languageOptions: { parserOptions: { parser: ts.parser } },
     rules: {

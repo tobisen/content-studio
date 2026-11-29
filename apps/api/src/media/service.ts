@@ -163,10 +163,23 @@ export class MediaService {
       source: 'google-flow' | 'local-import'
       model: string | null
       declaredBytes: number | null
+      expectedRevision?: number
     },
   ) {
     const { origin, production, fingerprint } = await this.origin(originValue)
     return this.store.exclusive(async (data) => {
+      if (meta.expectedRevision !== undefined) {
+        const project = data.projects.find(
+          (p) =>
+            p.productionId === origin.productionId &&
+            p.productionVersion === origin.productionVersion,
+        )
+        if (!project || project.revision !== meta.expectedRevision)
+          throw new ProviderError(
+            'CONFLICT',
+            'The media workspace changed. Reload and review the scene and prompts before importing.',
+          )
+      }
       const limit = this.env.MEDIA_MAX_FILE_BYTES
       if (meta.declaredBytes !== null && (meta.declaredBytes < 1 || meta.declaredBytes > limit))
         throw new ProviderError(

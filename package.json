@@ -14,9 +14,10 @@
     "test": "vitest run",
     "build": "pnpm -r build",
     "test:e2e": "playwright test",
+    "test:extension": "playwright test --config playwright.extension.config.ts",
     "check": "pnpm lint && pnpm typecheck && pnpm test:critical && pnpm build",
     "format": "prettier --write apps packages tests *.ts *.mjs *.json .github",
-    "test:critical": "vitest run apps/api/src/env.test.ts apps/api/src/voice/voice.test.ts apps/api/src/content/content.test.ts packages/integrations/src/elevenlabs/provider.test.ts packages/integrations/src/openai/provider.test.ts packages/core/src/content.test.ts apps/api/src/media/media.test.ts apps/api/src/media/inspect.test.ts packages/core/src/media.test.ts apps/api/src/app.test.ts",
+    "test:critical": "vitest run apps/api/src/env.test.ts apps/api/src/voice/voice.test.ts apps/api/src/content/content.test.ts packages/integrations/src/elevenlabs/provider.test.ts packages/integrations/src/openai/provider.test.ts packages/core/src/content.test.ts apps/api/src/media/media.test.ts apps/api/src/media/inspect.test.ts packages/core/src/media.test.ts apps/api/src/app.test.ts apps/api/src/companion/companion.test.ts apps/extension/src/security.test.ts",
     "check:full": "pnpm lint && pnpm typecheck && pnpm test && pnpm build && pnpm test:e2e"
   },
   "devDependencies": {

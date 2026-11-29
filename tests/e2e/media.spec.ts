@@ -23,6 +23,14 @@ test('real private import, review, reopen, Library and manifest export without p
     data: { baseVersion: 1, content: samplePackage, status: 'draft' },
   })
   expect(saved.ok()).toBe(true)
+  const newerContent = structuredClone(samplePackage)
+  newerContent.scenes[0]!.videoPrompt =
+    'New version prompt; must not replace the linked older version.'
+  const newer = await request.post(`/api/content/productions/${production.id}/save`, {
+    headers,
+    data: { baseVersion: 2, content: newerContent, status: 'draft' },
+  })
+  expect(newer.ok()).toBe(true)
   let paidRequests = 0
   const errors: string[] = []
   page.on('pageerror', (e) => errors.push(e.message))
@@ -35,9 +43,12 @@ test('real private import, review, reopen, Library and manifest export without p
       paidRequests++
       return route.abort()
     })
-  await page.goto(`/studio/media?production=${production.id}`)
+  await page.goto(`/studio/media?production=${production.id}&version=2&scene=scene-2`)
   await page.getByLabel('Local access token', { exact: true }).fill(localToken)
   await page.getByRole('button', { name: 'Unlock Media Studio', exact: true }).click()
+  await expect(page.getByLabel('Production version')).toHaveValue('2')
+  await expect(page.getByLabel('Flow-ready video prompt')).toHaveValue(/Subject: Ocean scene 2/)
+  await page.getByRole('button', { name: /1\. Ocean scene 1/ }).click()
   await expect(page.getByLabel('Flow-ready video prompt')).toHaveValue(
     /Underwater documentary scene/,
   )
@@ -77,6 +88,7 @@ test('real private import, review, reopen, Library and manifest export without p
   await page.reload()
   await page.getByLabel('Local access token', { exact: true }).fill(localToken)
   await page.getByRole('button', { name: 'Unlock Media Studio', exact: true }).click()
+  await page.getByRole('button', { name: /1\. Ocean scene 1/ }).click()
   await expect(page.getByLabel('Flow-ready video prompt')).toHaveValue(prompt)
   await expect(page.getByLabel('Ready for assembly', { exact: true })).toBeChecked()
   await page.getByRole('button', { name: 'Save & build assembly manifest' }).click()

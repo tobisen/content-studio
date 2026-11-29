@@ -1,5 +1,15 @@
 # Architecture
 
+## P0.6.1 Companion boundary
+
+`apps/extension` adds a Vite-built MV3 Vue side panel and tiny Chrome worker (toolbar-to-panel behavior only). No content scripts, remote code, generic messages or Google network client. The fixed loopback client uses shared strict schemas from `packages/core/companion.ts`. Flow URL recognition is isolated in `apps/extension/src/flow.ts`; missing/unverified DOM capabilities degrade to clipboard/manual import. See [FLOW_COMPANION.md](FLOW_COMPANION.md) for actual headers, platform docs, terms uncertainties and install steps.
+
+The existing web API security policy is preserved. A separate `/api/companion/*` scope checks exact loopback Host and configured extension Origin, then a 30-minute in-memory hashed bearer issued only after explicit local-token authentication. Pairing defaults disabled, is rate-limited and bounded to eight sessions. All scoped routes are POST, so browser requests supply Origin; any preflight is exact and namespace-limited. General provider routes never accept a companion credential. There are no generation, payment, approval or publishing capabilities in this scope.
+
+Scoped routes: `pair`, `disconnect`, `workspace` (productions/assets/file limit), `open` (existing version workspace), `prompt` (only the identified scene's two prompt texts under optimistic revision) and streamed `import`. Responses are schema validated and no-store. New prompt edits reset readiness and invalidate revision-based manifests; no take approval is copied. Imports reuse MediaService and compare expected project revision under the same media lock used for prompt-snapshot capture/storage. No separate production database. Media Studio deep links validate version/scene against saved production data, switch to its channel and require separate web authorization; credentials never appear in links.
+
+Extension permissions are sidePanel/activeTab/clipboardWrite and 127.0.0.1 host access, with fixed port 3001 additionally constrained in code/CSP. No browser storage; panel unload/disconnect/expiry clears private state. No background timers except local session expiry, polling, automatic retry or paid dispatch. Existing content/voice/media bytes and ledgers are unchanged. P0.7 has not started.
+
 ## Current implementation — P0.6
 
 pnpm 9.15.4 monorepo, Node 22.13+ (22.x recommended; Node 24+ accepted):

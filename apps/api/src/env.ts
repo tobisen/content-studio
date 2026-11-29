@@ -12,6 +12,10 @@ const envSchema = z
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
     API_HOST: z.enum(['127.0.0.1', '::1']).default('127.0.0.1'),
     API_PORT: z.coerce.number().int().min(1024).max(65535).default(3001),
+    COMPANION_EXTENSION_ID: z
+      .string()
+      .regex(/^(?:[a-p]{32})?$/)
+      .default(''),
     LOG_LEVEL: z
       .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'])
       .default('info'),
@@ -128,9 +132,20 @@ const envSchema = z
       return !rel || (rel !== '..' && !rel.startsWith(`..${sep}`) && !isAbsolute(rel))
     }
     const media = resolve(env.MEDIA_DATA_DIR)
-    const roots = ['../../web', '../../../packages/core', '../../../node_modules'].map((path) =>
-      fileURLToPath(new URL(path, import.meta.url)),
-    )
+    const extensionRoot = fileURLToPath(new URL('../../extension', import.meta.url))
+    for (const key of ['CONTENT_DATA_DIR', 'VOICE_DATA_DIR', 'MEDIA_DATA_DIR'] as const)
+      if (contains(extensionRoot, resolve(env[key])))
+        ctx.addIssue({
+          code: 'custom',
+          path: [key],
+          message: 'Private storage must remain outside the extension build sources.',
+        })
+    const roots = [
+      '../../web',
+      '../../extension',
+      '../../../packages/core',
+      '../../../node_modules',
+    ].map((path) => fileURLToPath(new URL(path, import.meta.url)))
     if (
       roots.some((root) => contains(root, media)) ||
       [env.VOICE_DATA_DIR, env.CONTENT_DATA_DIR].some(

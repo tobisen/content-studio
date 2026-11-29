@@ -1,5 +1,11 @@
 # Google video feasibility — checked 2026-11-29
 
+## P0.6.1 extension investigation
+
+The legacy Flow URL redirects to `https://flow.google.com/`. Its unauthenticated public response has `X-Frame-Options: SAMEORIGIN`; the observed CSP headers do not contain `frame-ancestors`. Cross-origin embedding is blocked by X-Frame-Options. Use a normal Flow tab beside the extension side panel without modifying security headers. Authenticated application DOM/settings/progress/media and owner-specific automation permission remain unverified. Public robots.txt returned HTML, not a usable policy; this is not an automation grant.
+
+Companion implements secure local storyboard/prompt access and owner-selected private import, with clipboard/manual paste/download fallback. No speculative prompt insertion, live status, session extraction, content scripts, automated generation, credit use or paid Google API. Chrome API capability is distinct from Google contractual permission. See [FLOW_COMPANION.md](FLOW_COMPANION.md) for sources, capability A–H assessment, actual observations, terms uncertainties and exact owner verification. Existing direct API retirement/fallback decisions below remain unchanged.
+
 ## Decision for P0.6
 
 Ship **Google Flow assisted** as the default working mode. No supported external Flow-account generation/credit API was found in the official Flow documentation reviewed. This is a research finding, not a claim that Google will never offer one. Content Studio copies prompts and opens Flow; the owner generates/downloads there and imports here. No cookies, sessions, passwords, private endpoints or browser automation are used.

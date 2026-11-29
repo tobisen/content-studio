@@ -1,5 +1,13 @@
 # Decisions
 
+## P0.6.1 — 2026-11-29
+
+- Owner explicitly approved merging P0.6 after verification. PR #4 matched `ec4c842d21c9fae8ad650c67544218dc5b4e899b`, CI 46251013349 remained successful, and the existing isolated synthetic PNG import/review/manifest/browser smoke passed before merge. Merged with expected-head guard as `3ea16c248b7c2d0f84c7255f644180b8eb82b107`; main updated and `feature/p0.6.1-flow-companion` created. Real-media/codecs/mobile tests are still unconfirmed.
+- Ship a local unpacked Chrome MV3 Vue side panel; do not embed Flow because the observed public response sends X-Frame-Options SAMEORIGIN. The legacy URL now redirects to flow.google.com.
+- Keep existing web API authorization intact. Default-disable the extension boundary until an exact extension ID is configured. Issue restricted 30-minute credentials after explicit local-token auth; store server hashes and panel credentials only in memory. No general API access, provider credentials, persistent extension storage or messaging bridge.
+- Reuse the existing media store and importer. Save only selected scene prompt fields, require unchanged workspace revision under the import lock, retain prompt/source/version/scene evidence, and leave approval to Media Studio. Deep links carry only validated identities; web unlock stays separate.
+- Authenticated Flow prompt editor and applicable owner terms could not be verified. Do not ship speculative DOM selectors or claim successful insertion. Omit Google host/scripting/download permissions; keep clipboard and local-file transfer working. Detection uses temporary activeTab URL access after owner invocation. No Flow polling/automatic generation/retries or paid calls. Broader automation needs evidence and independent review; stop before P0.7.
+
 Accepted working baseline: private repository, PWA, Vue/Vite/TypeScript, first channel Extraordinary Earth, staged development, separate production/publication, human approval before live publishing. Proposed defaults: pnpm monorepo, English UI, dark/light themes, Node worker, Supabase later, FFmpeg, provider adapters. Defer hosting, paid APIs, exact queue implementation and database migrations until relevant milestones. No assumption that Flow credits transfer to API. Review decisions with owner before costly or irreversible changes.
 
 ## P0.3 decisions — 2026-11-28

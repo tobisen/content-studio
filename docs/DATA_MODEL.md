@@ -1,5 +1,11 @@
 # Proposed data model (not yet implemented)
 
+## P0.6.1 Companion addition
+
+No new production/media database or migration. Shared companion contracts validate exact production UUID, numeric immutable version and existing ordinal scene ID; prompt updates require optimistic project revision. Import checks that revision under the existing store lock and retains the selected scene's saved prompt, source and fresh in-review association. Unknown Flow model is null. The only new authorization state is ephemeral: server token hashes/expiries and the panel's scoped memory-only token, neither stored in private production files nor browser storage. Observed Google generation states are not fabricated or persisted. See [FLOW_COMPANION.md](FLOW_COMPANION.md).
+
+## Future relational model
+
 Workspace → members and channels; channel → platform_accounts, ideas, productions, competitors, insights, experiments and budgets. Production → scenes, scripts, prompts, assets, renders; publication references render/asset and platform account. Analytics snapshots reference publication or account, with metric definition, period and source. Workflows → runs → jobs; approvals reference immutable render/metadata version. Cost events reference provider, job and production, with currency, units and actual/estimated flag. Notifications and audit logs scoped to workspace. Integrations store secret references only. Use UUIDs, timestamps, foreign keys, unique external IDs per account and workspace-scoped RLS. Assets have ownership, MIME type, storage path, provenance and rights. Define migrations and test tenant isolation before remote deployment.
 
 ## P0.3 implementation boundary
