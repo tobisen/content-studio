@@ -1,5 +1,13 @@
 # Decisions
 
+## P0.6.2.2 owner-assisted control discovery — 2026-11-29
+
+- Owner confirms access/injection/export now works; two nontruncated v1 reports found only videos (883 scanned/13 videos; 969/15). Treat this as owner evidence, not our inspection of their authenticated DOM. Production-control identity remains unknown.
+- Investigate exclusions rather than raise the element cap: old English-only semantics, dropped unknown controls, header/nav exclusion, light DOM and video sample competition. V2 recognizes Swedish/English, keeps unknowns/aggregates, prioritizes editors/controls, traverses bounded accessible open shadows/same-origin HTTPS Flow frames and discloses boundaries/limits.
+- Explicitly requested picker is a narrow temporary DOM/focus exception to read-only scans: shield/highlight, suppression of selection click/keyboard, fixed categories + random nonce, Escape/cancel/blur/pagehide/30 s cleanup and 500 ms trailing-click drain. No control activation or arbitrary JS/selectors/messages. Pairing/permissions/context guard both execution and result; no new browser permission.
+- Export only closed-vocabulary structure and four bounded ancestors; owner category does not assert semantic verification. No raw HTML/IDs/classes/labels/values/private URLs. Richer v2 report export cap is 50,000 characters; candidate/structure caps remain 1,000 each, report 40 controls/four video samples. Reports expire after two minutes.
+- Actual editor behavior, accepted input events/read-back and applicable automation permission remain unresolved. Document candidate native/editable-host investigation; ship no insertion/setter/event dispatch, private APIs, automatic generation/spending or P0.7. Retain secure pairing, optional Flow-only access, copy/import and all existing data. Continue existing PR #6, no merge.
+
 ## P0.6.2 owner-reported tab access fix — 2026-11-29
 
 - Fix on existing feature branch/PR #6, without merging or starting P0.7. Owner observed unavailable tab URL/diagnostic failure beside authenticated Flow. Reproduced with Chrome 159.0.8154.6 real native action: automatic panel opening showed the panel but withheld URL access.

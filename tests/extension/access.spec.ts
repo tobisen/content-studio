@@ -148,6 +148,14 @@ test('native toolbar grants, retains, revokes and restores side-panel access; op
     )
     await click('Pair local workspace')
     await expect.poll(text).toContain('Connected · local workspace')
+    // Pairing status can render before the asynchronous workspace options arrive.
+    await expect
+      .poll(() =>
+        panel.evaluate<boolean>(
+          `Array.from(document.querySelector('select[aria-label="Saved production"]').options).some(option=>option.value===${JSON.stringify(production.id)})`,
+        ),
+      )
+      .toBe(true)
     await panel.evaluate(
       `document.querySelector('select[aria-label="Saved production"]').value=${JSON.stringify(production.id)}; document.querySelector('select[aria-label="Saved production"]').dispatchEvent(new Event('change',{bubbles:true})); true`,
     )
@@ -159,6 +167,23 @@ test('native toolbar grants, retains, revokes and restores side-panel access; op
     await expect.poll(text).toContain('Diagnostic only · interface and settings remain unverified.')
     await expect.poll(text).toContain('textarea')
     expect(await page.evaluate('window.submits')).toBe(0)
+    // Real native panel -> serialized production picker -> native pointer input on the active tab.
+    await panel.evaluate(
+      `document.querySelector('select[aria-label="Control category"]').value='generate'; document.querySelector('select[aria-label="Control category"]').dispatchEvent(new Event('change',{bubbles:true})); true`,
+    )
+    await click('Identify Flow control')
+    await expect(page.locator('[data-content-studio-picker]')).toBeVisible()
+    const generate = (await page.locator('button').boundingBox())!
+    await page.mouse.click(generate.x + generate.width / 2, generate.y + generate.height / 2)
+    await expect.poll(text).toContain('Identification: selected')
+    await expect.poll(text).toContain('owner category generate')
+    expect(await page.evaluate('window.submits')).toBe(0)
+    await expect(page.locator('[data-content-studio-picker]')).toHaveCount(0)
+    await click('Identify Flow control')
+    await expect(page.locator('[data-content-studio-picker]')).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect.poll(text).toContain('Identification: cancelled')
+    await expect(page.locator('[data-content-studio-picker]')).toHaveCount(0)
     await page.goto(fixtureUrl + '/same-origin')
     expect(
       await panel.evaluate(

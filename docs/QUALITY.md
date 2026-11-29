@@ -1,5 +1,11 @@
 # Quality and release gates
 
+## P0.6.2.2 control-discovery gates
+
+Critical controller tests cover fixed category/random nonce and isolated main-frame arguments, access/origin/category refusal, nonce-only cancellation, late-result rejection, closed schemas/category matching and bounded 31 s timeout with no selection retry. Existing pairing/client/import/permission tests remain required. Browser fixtures cover native click/double-click/key suppression without generation, highlight, multiline contenteditable preservation, English/Swedish semantics, unknown controls, header/nav controls, editor-before-video budget ordering, exclusions, open/closed shadows, same/cross-origin frames, sensitive refusal, origin/operation/session guards, Escape/cancel/focus/page lifecycle and 30 s expiry/cleanup. Every Flow URL serves an offline fixture; no owner profile, live Google request or credits.
+
+The actual toolbar/native-panel test also starts the **compiled production picker** through its UI, selects Generate using native pointer input without activating it, and cancels using Escape. This exercises Chrome serialization, focus and permission lifecycle, not only page.evaluate or mocked APIs. Actual owner Flow controls/picker behavior still need the exact checks in [FLOW_COMPANION.md](FLOW_COMPANION.md). Two owner v1 exports verify access/injection/export only; they do not verify this new picker or prompt insertion. No insertion experiment or paid test is authorized here.
+
 ## P0.6.2 access-fix regression
 
 `tests/extension/access.spec.ts` invokes Chrome's real Extensions.triggerAction on a tab target and attaches to the native side-panel renderer through public CDP. No Chrome API mocks or normal extension-tab substitution in this test. A disposable copy changes only the loopback API/CSP origin to isolated 5303; all Flow navigation serves offline fixtures. The test checks no initial access, real toolbar grant, native lookup/actual production diagnostic, same-origin retention, cross-origin revocation, typed fallback and toolbar restoration. It also starts the real optional-host request and verifies it is ungranted while Chrome consent is pending. Native Allow/Cancel completion remains explicitly manual, not automatically accepted in the harness. No owner Chrome profile/server or live Google page is used.

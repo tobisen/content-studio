@@ -41,7 +41,12 @@ test('offline semantic diagnostic reports relevant roles/control types while exc
   )
   await page.goto('https://flow.google.com/offline-diagnostic-fixture')
   const before = await page.locator('textarea').first().inputValue()
-  const value = flowDiagnosticSchema.parse(await page.evaluate(collectFlowDiagnostic))
+  const value = flowDiagnosticSchema.parse(
+    await page.evaluate<Awaited<ReturnType<typeof collectFlowDiagnostic>>, { action: 'scan' }>(
+      collectFlowDiagnostic,
+      { action: 'scan' },
+    ),
+  )
   expect(value.controls).toEqual(
     expect.arrayContaining([
       expect.objectContaining({
@@ -89,7 +94,12 @@ test('diagnostic self-guard rejects unrelated origins/paths, including the query
     'https://labs.google/fx/tools/image-fx',
   ]) {
     await page.goto(url)
-    expect(await page.evaluate(collectFlowDiagnostic)).toBeNull()
+    expect(
+      await page.evaluate<Awaited<ReturnType<typeof collectFlowDiagnostic>>, { action: 'scan' }>(
+        collectFlowDiagnostic,
+        { action: 'scan' },
+      ),
+    ).toBeNull()
   }
 })
 test('diagnostic scan and report stay bounded on large or unfamiliar interfaces', async ({
@@ -103,9 +113,14 @@ test('diagnostic scan and report stay bounded on large or unfamiliar interfaces'
     }),
   )
   await page.goto('https://flow.google.com/offline-diagnostic-fixture')
-  const value = flowDiagnosticSchema.parse(await page.evaluate(collectFlowDiagnostic))
+  const value = flowDiagnosticSchema.parse(
+    await page.evaluate<Awaited<ReturnType<typeof collectFlowDiagnostic>>, { action: 'scan' }>(
+      collectFlowDiagnostic,
+      { action: 'scan' },
+    ),
+  )
   expect(value.truncated).toBe(true)
   expect(value.controls.length).toBeLessThanOrEqual(40)
   expect(value.scannedElements).toBeLessThanOrEqual(1000)
-  expect(JSON.stringify(value).length).toBeLessThan(20000)
+  expect(JSON.stringify(value, null, 2).length).toBeLessThan(50000)
 })
