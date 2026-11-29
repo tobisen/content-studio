@@ -21,13 +21,9 @@ describe('Extension permission and request boundaries', () => {
     expect(manifest.manifest_version).toBe(3)
     expect(manifest.permissions).toEqual(['sidePanel', 'activeTab', 'clipboardWrite', 'scripting'])
     expect(manifest.host_permissions).toEqual(['http://127.0.0.1/*'])
-    for (const field of [
-      'externally_connectable',
-      'web_accessible_resources',
-      'content_scripts',
-      'optional_host_permissions',
-    ])
+    for (const field of ['externally_connectable', 'web_accessible_resources', 'content_scripts'])
       expect(manifest[field]).toBeUndefined()
+    expect(manifest.optional_host_permissions).toEqual(['https://flow.google.com/*'])
     expect(manifest.content_security_policy.extension_pages).toContain(
       'connect-src http://127.0.0.1:3001;',
     )

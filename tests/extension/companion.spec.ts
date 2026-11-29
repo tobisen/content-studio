@@ -100,9 +100,7 @@ test('built unpacked extension pairs, imports with exact snapshots, rejects dupl
     ).toBeDisabled()
     await page.getByText('Inspect Flow interface safely', { exact: true }).click()
     await page.getByRole('button', { name: 'Inspect visible Flow controls', exact: true }).click()
-    await expect(
-      page.getByText('Diagnostic unavailable or context changed.', { exact: false }),
-    ).toBeVisible()
+    await expect(page.getByText('UNSUPPORTED_ORIGIN:', { exact: false })).toBeVisible()
     await expect(
       page.getByRole('button', { name: 'Export sanitized diagnostic', exact: true }),
     ).toHaveCount(0)

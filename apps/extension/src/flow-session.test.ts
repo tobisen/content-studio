@@ -18,7 +18,12 @@ const query = vi.fn(),
 beforeEach(() => {
   query.mockReset().mockResolvedValue([tab])
   executeScript.mockReset().mockResolvedValue([{ frameId: 0, result: report }])
-  vi.stubGlobal('chrome', { tabs: { query }, scripting: { executeScript } })
+  vi.stubGlobal('chrome', {
+    tabs: { query },
+    scripting: { executeScript },
+    windows: { getCurrent: vi.fn().mockResolvedValue({ id: 3 }) },
+    permissions: { contains: vi.fn().mockResolvedValue(false) },
+  })
 })
 afterEach(() => {
   vi.useRealTimers()
@@ -35,9 +40,10 @@ describe('User-initiated Flow diagnostic boundary', () => {
         }),
     )
     const pending = diagnostics.inspect()
+    await vi.waitFor(() => expect(query).toHaveBeenCalledOnce())
     diagnostics.cancel()
     finish([tab])
-    await expect(pending).rejects.toThrow('cancelled before injection')
+    await expect(pending).rejects.toMatchObject({ code: 'CONTEXT_CHANGED' })
     expect(executeScript).not.toHaveBeenCalled()
   })
   it('runs one read-only function in the main isolated frame; no credentials or production arguments cross into the page', async () => {
@@ -56,10 +62,11 @@ describe('User-initiated Flow diagnostic boundary', () => {
     'https://flow.google.com@evil.test/',
     'https://labs.google/fx/tools/image-fx',
     'https://evil.test',
-    undefined,
   ])('never injects on unsupported URL %s', async (url) => {
     query.mockResolvedValue([{ id: 7, url }])
-    await expect(new FlowDiagnostics().inspect()).rejects.toThrow('Unsupported Flow tab')
+    await expect(new FlowDiagnostics().inspect()).rejects.toMatchObject({
+      code: 'UNSUPPORTED_ORIGIN',
+    })
     expect(executeScript).not.toHaveBeenCalled()
   })
   it('drops results when disconnected, cancelled, navigated or switched to another tab', async () => {
@@ -75,13 +82,13 @@ describe('User-initiated Flow diagnostic boundary', () => {
     await vi.waitFor(() => expect(executeScript).toHaveBeenCalledOnce())
     diagnostics.cancel()
     finish([{ frameId: 0, result: report }])
-    await expect(pending).rejects.toThrow('changed')
+    await expect(pending).rejects.toMatchObject({ code: 'CONTEXT_CHANGED' })
     query
       .mockResolvedValueOnce([tab])
       .mockResolvedValueOnce([{ ...tab, url: 'https://flow.google.com/other-project' }])
-    await expect(diagnostics.inspect()).rejects.toThrow('changed')
+    await expect(diagnostics.inspect()).rejects.toMatchObject({ code: 'CONTEXT_CHANGED' })
     query.mockResolvedValueOnce([tab]).mockResolvedValueOnce([{ ...tab, id: 8 }])
-    await expect(diagnostics.inspect()).rejects.toThrow('changed')
+    await expect(diagnostics.inspect()).rejects.toMatchObject({ code: 'CONTEXT_CHANGED' })
   })
   it('rejects unsafe reports, frames, raw labels and claimed live verification', async () => {
     for (const result of [
@@ -92,16 +99,20 @@ describe('User-initiated Flow diagnostic boundary', () => {
       { ...report, controls: [{ label: 'owner@example.test' }] },
     ]) {
       executeScript.mockResolvedValueOnce([{ frameId: 0, result }])
-      await expect(new FlowDiagnostics().inspect()).rejects.toThrow()
+      await expect(new FlowDiagnostics().inspect()).rejects.toMatchObject({
+        code: 'SCHEMA_VALIDATION',
+      })
     }
     executeScript.mockResolvedValueOnce([{ frameId: 1, result: report }])
-    await expect(new FlowDiagnostics().inspect()).rejects.toThrow('frame')
+    await expect(new FlowDiagnostics().inspect()).rejects.toMatchObject({
+      code: 'SCHEMA_VALIDATION',
+    })
   })
   it('expires a stuck inspection without retries or observation loops', async () => {
     vi.useFakeTimers()
     executeScript.mockImplementationOnce(() => new Promise(() => undefined))
     const pending = new FlowDiagnostics().inspect()
-    const check = expect(pending).rejects.toThrow('expired')
+    const check = expect(pending).rejects.toMatchObject({ code: 'TIMEOUT' })
     await vi.advanceTimersByTimeAsync(5001)
     await check
     expect(executeScript).toHaveBeenCalledOnce()

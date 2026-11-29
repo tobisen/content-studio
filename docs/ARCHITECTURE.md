@@ -1,5 +1,11 @@
 # Architecture
 
+## P0.6.2 native Chrome access correction
+
+Automatic `openPanelOnActionClick:true` reproduced the owner's hidden-URL failure under a real Chrome toolbar action. The worker now configures false and uses `action.onClicked` to open the panel in the action's window, preserving activeTab's ordinary grant path. `flow-access.ts` resolves the panel window and active tab without `tabs` permission or cached URLs and emits static typed errors for missing grant, missing URL/tab, unsupported origin, script failure, timeout and invalid response. No raw Chrome/page/validation error is rendered.
+
+`FlowAccess.vue` requests only optional `https://flow.google.com/*` via Chrome's explicit runtime consent, directly from its Grant button. No automatic permission request or Google network operation. Saved page grants persist until revoked, independently of unchanged 30-minute backend pairing; revoking a saved grant does not necessarily revoke the original tab's temporary grant. Strict source URL/frame guards remain, as do all credential/data/import/no-spending boundaries. Native regression uses a disposable build differing only in loopback test port 5303 and Chrome's real action/panel targets against offline fixtures. It does not substitute a normal extension tab. Chrome consent completion and authenticated Flow UI remain owner verification.
+
 ## P0.6.2 Smart Interaction boundary
 
 The existing extension gains one-shot owner-initiated `scripting`/`activeTab` diagnostics. `flow-diagnostic.ts` is a self-contained read-only collector injected into the isolated main frame; `flow-session.ts` guards active URL, cancellation, frame, response schema/origin and five-second timeout. `FlowDiagnosticPanel.vue` discards reports on tab/context changes/disconnect/two-minute expiry and exports sanitized JSON only on a click. Generic semantic discovery returns closed-vocabulary labels/roles/types, never prompt/account values or URLs; limits are 1,000 elements / 40 controls / cooperative 100 ms. No observer, messaging bridge or Google network call. No authenticated DOM capability is claimed from fixtures.

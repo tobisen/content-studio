@@ -1,5 +1,13 @@
 # Decisions
 
+## P0.6.2 owner-reported tab access fix — 2026-11-29
+
+- Fix on existing feature branch/PR #6, without merging or starting P0.7. Owner observed unavailable tab URL/diagnostic failure beside authenticated Flow. Reproduced with Chrome 159.0.8154.6 real native action: automatic panel opening showed the panel but withheld URL access.
+- Disable automatic action-panel behavior; normal action.onClicked opens the window's native panel and grants temporary activeTab. Use explicit panel-window tab lookup; no broad tabs permission, cached URLs or message bridge.
+- Provide fixed optional flow.google.com host access requested only by an explicit button/Chrome consent, plus revocation. Preserve local auth/session/data and distinguish saved Chrome permission lifetime from 30-minute pairing. No automatic generation/spend or Google API/auth extraction.
+- Return distinct static codes for missing permission, unavailable tab/URL, unsupported origin, injection failure, timeout, schema/context failure and denied/failed consent. Never copy raw Chrome exceptions into UI.
+- Test native toolbar/side-panel execution, retention/revocation/restoration and actual compiled diagnostic on offline DOM. Headless consent is left pending, not auto-approved; owner tests Allow/Cancel/revoke. Prior normal-extension-tab/mocked tests alone were insufficient evidence for this reported lifecycle bug.
+
 ## P0.6.2 — 2026-11-29
 
 - Verified PR #5 at approved `938fc29805c931bec8ba1ffb07a51e5e87e90ee1`, successful CI 46254066591, and both available local isolated browser smokes before the owner-approved merge. Merged with expected-head protection as `34c17916a4faf32fbc37207f66074668aa684301`; updated main and created `feature/p0.6.2-flow-interaction`. Authenticated Flow was not verified.

@@ -1,5 +1,11 @@
 # Quality and release gates
 
+## P0.6.2 access-fix regression
+
+`tests/extension/access.spec.ts` invokes Chrome's real Extensions.triggerAction on a tab target and attaches to the native side-panel renderer through public CDP. No Chrome API mocks or normal extension-tab substitution in this test. A disposable copy changes only the loopback API/CSP origin to isolated 5303; all Flow navigation serves offline fixtures. The test checks no initial access, real toolbar grant, native lookup/actual production diagnostic, same-origin retention, cross-origin revocation, typed fallback and toolbar restoration. It also starts the real optional-host request and verifies it is ungranted while Chrome consent is pending. Native Allow/Cancel completion remains explicitly manual, not automatically accepted in the harness. No owner Chrome profile/server or live Google page is used.
+
+Critical access tests separately cover exact optional scope, direct gesture request ordering, denied/failed prompts, owning-window lookup, absent grant/tab/URL, unsupported origin, sanitized script failures, timeout and response validation. Existing paired import/queue tests remain in the focused browser run. No unrelated full regression required.
+
 ## P0.6.2 targeted gates
 
 Add diagnostic boundary tests to lightweight critical CI: active origin/path, isolated main-frame target, no credentials/production arguments, cancellation before/after injection, changed tab/document, strict sanitized response/origin, timeout and no retry. API/core tests cover revision-safe selected-scene preparation, denial of forged statuses/approval/invalid scene/wrong Origin/selected takes, existing credit provenance and guided readiness/review transitions.

@@ -1,4 +1,4 @@
-import { isFlowUrl } from './flow'
+import { currentFlowTab, FlowAccessError } from './flow-access'
 import { collectFlowDiagnostic, flowDiagnosticSchema } from './flow-diagnostic'
 import type { FlowDiagnostic } from './flow-diagnostic'
 
@@ -14,34 +14,35 @@ export class FlowDiagnostics {
   }
   async inspect(): Promise<FlowDiagnostic> {
     const epoch = ++this.epoch
-    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true })
-    if (epoch !== this.epoch)
-      throw Error('Tab or scene changed. Diagnostic cancelled before injection.')
-    if (tab?.id === undefined || !isFlowUrl(tab.url))
-      throw Error(
-        'Unsupported Flow tab. Open Flow and click the Companion toolbar icon there, then run diagnostics.',
-      )
+    const tab = await currentFlowTab()
+    if (epoch !== this.epoch) throw new FlowAccessError('CONTEXT_CHANGED')
     this.inspectedTab = tab.id
     let timer: ReturnType<typeof setTimeout> | undefined
     try {
       const results = await Promise.race([
-        chrome.scripting.executeScript({
-          target: { tabId: tab.id, frameIds: [0] },
-          world: 'ISOLATED',
-          func: collectFlowDiagnostic,
-        }),
+        chrome.scripting
+          .executeScript({
+            target: { tabId: tab.id, frameIds: [0] },
+            world: 'ISOLATED',
+            func: collectFlowDiagnostic,
+          })
+          .catch(() => {
+            throw new FlowAccessError('INJECTION_FAILED')
+          }),
         new Promise<never>((_resolve, reject) => {
-          timer = setTimeout(() => reject(Error('Diagnostic expired. No retry was made.')), 5000)
+          timer = setTimeout(() => reject(new FlowAccessError('TIMEOUT')), 5000)
         }),
       ])
-      const [current] = await chrome.tabs.query({ active: true, currentWindow: true })
+      if (epoch !== this.epoch) throw new FlowAccessError('CONTEXT_CHANGED')
+      const current = await currentFlowTab()
       if (epoch !== this.epoch || current?.id !== tab.id || current.url !== tab.url)
-        throw Error('Tab or scene changed. Discarded the diagnostic result.')
+        throw new FlowAccessError('CONTEXT_CHANGED')
       if (results.length !== 1 || results[0]?.frameId !== 0)
-        throw Error('Unsupported diagnostic frame.')
-      const report = flowDiagnosticSchema.parse(results[0].result)
-      if (report.origin !== new URL(tab.url!).origin) throw Error('Diagnostic origin changed.')
-      return report
+        throw new FlowAccessError('SCHEMA_VALIDATION')
+      const report = flowDiagnosticSchema.safeParse(results[0].result)
+      if (!report.success || report.data.origin !== new URL(tab.url).origin)
+        throw new FlowAccessError('SCHEMA_VALIDATION')
+      return report.data
     } finally {
       clearTimeout(timer)
     }

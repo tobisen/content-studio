@@ -11,6 +11,7 @@ import type { MediaProject, MediaOrigin } from '@content-studio/core'
 import { CompanionClient, CompanionError } from './client'
 import { flowUrl, inspectFlowTab } from './flow'
 import FlowDiagnosticPanel from './FlowDiagnosticPanel.vue'
+import FlowAccess from './FlowAccess.vue'
 
 const client = new CompanionClient()
 const access = ref(''),
@@ -296,6 +297,7 @@ onUnmounted(() => {
     </header>
     <p v-if="error" class="error" role="alert">{{ error }}</p>
     <p v-if="notice" class="notice" role="status">{{ notice }}</p>
+    <FlowAccess />
     <section v-if="!connected" class="card">
       <h2>Connect Content Studio</h2>
       <p>

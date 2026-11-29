@@ -1,11 +1,12 @@
 {
   "manifest_version": 3,
   "name": "Content Studio Companion",
-  "version": "0.6.2",
+  "version": "0.6.2.1",
   "minimum_chrome_version": "116",
   "description": "Local storyboards, prompts and private scene imports beside Google Flow. Owner controls generation.",
   "permissions": ["sidePanel", "activeTab", "clipboardWrite", "scripting"],
   "host_permissions": ["http://127.0.0.1/*"],
+  "optional_host_permissions": ["https://flow.google.com/*"],
   "background": { "service_worker": "background.js", "type": "module" },
   "side_panel": { "default_path": "sidepanel.html" },
   "action": { "default_title": "Open Content Studio Companion" },

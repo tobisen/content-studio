@@ -3,6 +3,7 @@ import { onUnmounted, ref, watch } from 'vue'
 import { FlowDiagnostics } from './flow-session'
 import { flowDiagnosticSchema } from './flow-diagnostic'
 import type { FlowDiagnostic } from './flow-diagnostic'
+import { safeFlowError } from './flow-access'
 const props = defineProps<{ enabled: boolean; scopeKey: string }>()
 const session = new FlowDiagnostics(),
   report = ref<FlowDiagnostic | null>(null),
@@ -28,9 +29,8 @@ async function inspect() {
         error.value = 'Diagnostic expired. Run it again explicitly if needed.'
       }, 120000)
     }
-  } catch {
-    error.value =
-      'Diagnostic unavailable or context changed. Open the Flow tab, invoke the Companion toolbar icon and try once more. Copy/paste and manual file import remain available.'
+  } catch (cause) {
+    error.value = safeFlowError(cause)
   } finally {
     busy.value = false
   }
@@ -62,11 +62,13 @@ function tabUpdated(tabId: number, change: chrome.tabs.OnUpdatedInfo) {
 }
 chrome.tabs.onActivated.addListener(tabChanged)
 chrome.tabs.onUpdated.addListener(tabUpdated)
+chrome.permissions.onRemoved.addListener(tabChanged)
 watch(() => [props.enabled, props.scopeKey], reset)
 onUnmounted(() => {
   reset()
   chrome.tabs.onActivated.removeListener(tabChanged)
   chrome.tabs.onUpdated.removeListener(tabUpdated)
+  chrome.permissions.onRemoved.removeListener(tabChanged)
 })
 </script>
 
