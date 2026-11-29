@@ -6,6 +6,7 @@ import {
   companionPromptInputSchema,
   companionImportQuerySchema,
   companionDisconnectedSchema,
+  companionPrepareSchema,
   mediaProjectSchema,
   mediaAssetSchema,
   voiceErrorSchema,
@@ -115,6 +116,11 @@ export class CompanionClient {
         'prompt',
         companionPromptInputSchema.parse({ origin, baseRevision, promptText, imagePrompt }),
       ),
+    )
+  }
+  async prepare(origin: MediaOrigin, baseRevision: number) {
+    return mediaProjectSchema.parse(
+      await this.json('prepare', companionPrepareSchema.parse({ origin, baseRevision })),
     )
   }
   async upload(

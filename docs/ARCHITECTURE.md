@@ -1,5 +1,13 @@
 # Architecture
 
+## P0.6.2 Smart Interaction boundary
+
+The existing extension gains one-shot owner-initiated `scripting`/`activeTab` diagnostics. `flow-diagnostic.ts` is a self-contained read-only collector injected into the isolated main frame; `flow-session.ts` guards active URL, cancellation, frame, response schema/origin and five-second timeout. `FlowDiagnosticPanel.vue` discards reports on tab/context changes/disconnect/two-minute expiry and exports sanitized JSON only on a click. Generic semantic discovery returns closed-vocabulary labels/roles/types, never prompt/account values or URLs; limits are 1,000 elements / 40 controls / cooperative 100 ms. No observer, messaging bridge or Google network call. No authenticated DOM capability is claimed from fixtures.
+
+Guided queue uses the existing scene prompt/take/review/ready state. New scoped `POST /api/companion/prepare` accepts only production/version/scene and base revision, then marks an unselected prompted scene awaiting-generation under the media lock. It cannot approve, start generation or accept arbitrary states. Workspace responses additionally expose existing dated Flow estimate rates and owner-entered usage records; no provider calls or live settings/balance. All existing 30-minute pairing/Origin/Host/token scopes remain unchanged.
+
+Single-file drop and chooser share the same private importer; external URLs and multiple drops are rejected. Save/copy/prepare combine owner operations; clean focus refresh is event-driven with no polling, and next unfinished combines refresh/selection without generation. No persistent database/schema migration or verified generation-settings metadata is added. Insertion, setting apply/read, operation monitoring and download observation remain disabled on documented evidence/permission blockers. [Current matrix and exact manual steps](FLOW_COMPANION.md). P0.7 has not started.
+
 ## P0.6.1 Companion boundary
 
 `apps/extension` adds a Vite-built MV3 Vue side panel and tiny Chrome worker (toolbar-to-panel behavior only). No content scripts, remote code, generic messages or Google network client. The fixed loopback client uses shared strict schemas from `packages/core/companion.ts`. Flow URL recognition is isolated in `apps/extension/src/flow.ts`; missing/unverified DOM capabilities degrade to clipboard/manual import. See [FLOW_COMPANION.md](FLOW_COMPANION.md) for actual headers, platform docs, terms uncertainties and install steps.

@@ -1,9 +1,16 @@
 <script setup lang="ts">
 import { computed, onUnmounted, ref } from 'vue'
-import { channels, companionSceneState, companionWorkspaceSchema } from '@content-studio/core'
+import {
+  channels,
+  companionSceneState,
+  companionWorkspaceSchema,
+  guidedScene,
+  flowEstimate,
+} from '@content-studio/core'
 import type { MediaProject, MediaOrigin } from '@content-studio/core'
 import { CompanionClient, CompanionError } from './client'
 import { flowUrl, inspectFlowTab } from './flow'
+import FlowDiagnosticPanel from './FlowDiagnosticPanel.vue'
 
 const client = new CompanionClient()
 const access = ref(''),
@@ -21,6 +28,28 @@ const videoPrompt = ref(''),
   imagePrompt = ref(''),
   source = ref<'google-flow' | 'local-import'>('google-flow')
 const flowStatus = ref('Flow interface unverified. Open Flow and check the active tab when ready.')
+const estimateModel = ref(''),
+  outputCount = ref(1),
+  lastSynced = ref('')
+const guide = computed(() => (work.value ? guidedScene(work.value, takes.value) : null))
+const sceneUsage = computed(
+  () =>
+    data.value?.flowUsage.filter(
+      (entry) =>
+        entry.productionId === productionId.value &&
+        entry.productionVersion === version.value &&
+        entry.sceneId === work.value?.sceneId,
+    ) ?? [],
+)
+const estimate = computed(() =>
+  Number.isInteger(outputCount.value) && outputCount.value >= 1 && outputCount.value <= 10
+    ? flowEstimate(
+        data.value?.flowRates.find((rate) => rate.model === estimateModel.value),
+        work.value?.prompt.durationSeconds ?? 0,
+        outputCount.value,
+      )
+    : null,
+)
 let expiryTimer: ReturnType<typeof setTimeout> | undefined
 const extensionId = chrome.runtime.id
 const production = computed(() => data.value?.productions.find((p) => p.id === productionId.value))
@@ -74,6 +103,8 @@ function clear() {
   videoPrompt.value = ''
   imagePrompt.value = ''
   notice.value = ''
+  estimateModel.value = ''
+  lastSynced.value = ''
   flowStatus.value = 'Flow interface unverified. Open Flow and check the active tab when ready.'
 }
 async function run(action: () => Promise<void>) {
@@ -109,6 +140,7 @@ async function pair() {
       Math.max(0, Date.parse(expiresAt.value) - Date.now()),
     )
     data.value = await client.workspace()
+    lastSynced.value = new Date().toLocaleTimeString()
     notice.value = 'Connected to the local workspace. No provider request was made.'
   })
 }
@@ -165,6 +197,23 @@ async function refresh() {
       drafts()
     }
     notice.value = 'Local workspace refreshed.'
+    lastSynced.value = new Date().toLocaleTimeString()
+  })
+}
+async function refreshAndNext() {
+  if (dirty.value) return
+  await refresh()
+  if (!error.value && next.value >= 0) selectScene(next.value)
+}
+async function prepare() {
+  await run(async () => {
+    await persistPrompt()
+    if (!project.value) return
+    project.value = await client.prepare(origin(), project.value.revision)
+    await copy(videoPrompt.value)
+    if (!error.value)
+      notice.value =
+        'Prompt saved, prepared and copied. Paste in Flow, review settings/credits and start generation yourself.'
   })
 }
 async function upload(event: Event) {
@@ -172,6 +221,18 @@ async function upload(event: Event) {
     file = input.files?.[0]
   input.value = ''
   if (!file) return
+  await importFile(file)
+}
+async function drop(event: DragEvent) {
+  if (busy.value) return
+  const files = event.dataTransfer?.files
+  if (!files || files.length !== 1 || !files[0]) {
+    error.value = 'Drop one local media file. Web links and multiple files are not imported.'
+    return
+  }
+  await importFile(files[0])
+}
+async function importFile(file: File) {
   await run(async () => {
     if (!data.value || !project.value) throw Error('Connect and choose a scene first.')
     const target = origin(),
@@ -181,6 +242,7 @@ async function upload(event: Event) {
     const asset = await client.upload(target, project.value.revision, file, selectedSource, limit)
     data.value = await client.workspace()
     project.value = await client.open(target.productionId, target.productionVersion)
+    lastSynced.value = new Date().toLocaleTimeString()
     drafts()
     notice.value = `Imported ${asset.originalFilename} into ${asset.sceneId}, version ${asset.productionVersion}. Awaiting review in Media Studio.`
   })
@@ -211,8 +273,13 @@ async function disconnect() {
   })
 }
 window.addEventListener('pagehide', clear)
+function syncOnFocus() {
+  if (connected.value && project.value && !busy.value && !dirty.value) void refresh()
+}
+window.addEventListener('focus', syncOnFocus)
 onUnmounted(() => {
   window.removeEventListener('pagehide', clear)
+  window.removeEventListener('focus', syncOnFocus)
   clear()
 })
 </script>
@@ -318,6 +385,78 @@ onUnmounted(() => {
           </template>
         </section>
         <template v-if="project && content && scene && work">
+          <section class="card" aria-label="Guided scene queue">
+            <span class="eyebrow">
+              GUIDED QUEUE · SCENE {{ sceneIndex + 1 }} OF {{ project.scenes.length }}
+            </span>
+            <h2>{{ guide?.state }}</h2>
+            <p>
+              {{ project.scenes.length - ready }} scenes remaining · {{ scene.durationSeconds }}s
+              planned for this scene.
+            </p>
+            <p>
+              <strong>Next action:</strong>
+              {{ guide?.action }}
+            </p>
+            <p>
+              Requested clip: {{ work.prompt.aspectRatio }} · {{ work.prompt.durationSeconds }}s.
+              Verified Flow settings and observed generation status: unavailable.
+            </p>
+            <p v-if="work.prompt.durationSeconds < scene.durationSeconds" class="error">
+              Requested clip is shorter than this scene. Obtain enough footage or edit the
+              storyboard; never loop footage.
+            </p>
+            <p v-if="work.prompt.aspectRatio !== '9:16'" class="error">
+              Requested aspect ratio differs from the vertical 9:16 production target.
+            </p>
+            <button :disabled="!!work.selectedAssetId || !videoPrompt.trim()" @click="prepare">
+              Copy &amp; prepare scene
+            </button>
+            <button class="secondary" :disabled="dirty" @click="refreshAndNext">
+              Refresh &amp; prepare next unfinished
+            </button>
+            <p class="muted">
+              Latest local sync {{ lastSynced || 'unavailable' }}. Panel refreshes when it regains
+              focus if there are no unsaved prompts. Preparing never submits to Flow.
+            </p>
+            <details>
+              <summary>Subscription credit reference</summary>
+              <p>Estimate selection only; these are not settings read from Flow.</p>
+              <label>
+                Estimate model
+                <select v-model="estimateModel" aria-label="Estimate model">
+                  <option value="">Unknown / check Flow</option>
+                  <option v-for="rate in data?.flowRates" :key="rate.model" :value="rate.model">
+                    {{ rate.model }}
+                  </option>
+                </select>
+              </label>
+              <label>
+                Estimated output count
+                <input v-model.number="outputCount" type="number" min="1" max="10" />
+              </label>
+              <p>
+                {{
+                  estimate === null
+                    ? 'Estimate unavailable.'
+                    : `Estimated ${estimate} subscription credits at the requested clip duration.`
+                }}
+                Check current cost in Flow before generating.
+              </p>
+              <p v-if="!sceneUsage.length">
+                No recorded Flow usage for this scene. Confirmed credits unavailable.
+              </p>
+              <p v-for="entry in sceneUsage" :key="entry.id">
+                Owner-recorded {{ entry.model }} · {{ entry.generations }} outputs ·
+                {{
+                  entry.confirmedCredits === null
+                    ? `estimate ${entry.estimatedCredits ?? 'unavailable'}`
+                    : `confirmed ${entry.confirmedCredits}`
+                }}
+                credits · {{ entry.timestamp }}
+              </p>
+            </details>
+          </section>
           <section class="card">
             <div class="section-title">
               <h2>Storyboard</h2>
@@ -413,6 +552,17 @@ onUnmounted(() => {
               Prompt insertion is unavailable for the unverified interface. Copy and paste manually.
               Review model, duration, output count and credits in Flow before starting generation.
             </p>
+            <button
+              class="secondary"
+              disabled
+              title="Requires reliable authenticated editor behavior and applicable permission"
+            >
+              Insert prompt into Flow · unavailable
+            </button>
+            <FlowDiagnosticPanel
+              :enabled="connected"
+              :scope-key="`${project.productionId}:${project.productionVersion}:${work.sceneId}:${project.revision}`"
+            />
           </section>
           <section class="card">
             <h2>Bring footage into this scene</h2>
@@ -431,6 +581,16 @@ onUnmounted(() => {
               Import footage
               <input type="file" accept=".mp4,.webm,.mov,.jpg,.jpeg,.png,.webp" @change="upload" />
             </label>
+            <div
+              class="drop-zone"
+              role="region"
+              aria-label="Drop local footage"
+              @dragover.prevent
+              @drop.prevent="drop"
+            >
+              Drop one downloaded local file here to import into scene {{ sceneIndex + 1 }}, version
+              {{ version }}. Links are not accepted.
+            </div>
             <p class="muted">
               Maximum {{ Math.floor((data?.maxFileBytes ?? 0) / 1048576) }} MiB per file. Imported
               takes await review.

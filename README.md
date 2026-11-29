@@ -8,7 +8,7 @@ Use Node **22.13+ (22.x recommended)** and pnpm **9.15.4**. `.nvmrc` selects Nod
 
 ```sh
 cd content-studio
-git switch feature/p0.6.1-flow-companion
+git switch feature/p0.6.2-flow-interaction
 pnpm install --frozen-lockfile
 pnpm dev
 ```
@@ -56,7 +56,7 @@ Economy/Settings show manually entered Flow activity/balance snapshots and dated
 
 Do not repeat paid OpenAI or ElevenLabs smoke tests for P0.6.
 
-## Chrome Flow Companion — P0.6.1
+## Chrome Flow Companion — P0.6.2
 
 Build with `pnpm build`. In desktop Chrome 116+, open `chrome://extensions`, enable **Developer mode**, choose **Load unpacked**, and select **`apps/extension/dist`**. Pin and click **Content Studio Companion** to open the side panel. Add only `COMPANION_EXTENSION_ID=<the ID shown in Chrome/panel>` to the existing ignored `apps/api/.env`, then restart the existing API. Preserve all other configuration and data; do not change `LOCAL_ALLOWED_ORIGINS`. Backend is fixed to `http://127.0.0.1:3001`; Media Studio links use port 5173.
 
@@ -64,7 +64,11 @@ Enter the existing **local access token** once and click **Pair local workspace*
 
 Download an existing Flow take normally, choose its local file in the panel and import into the explicitly shown scene/version. Existing size/storage/signature/duplicate checks apply; prompt snapshots and source are retained, and every new take awaits review. Open the corresponding scene in Media Studio, unlock separately, preview/select/review, then refresh panel progress. No automatic approval or generation. **Disconnect** clears panel credentials/private data and attempts server revocation; close/reload clears locally. No paid test is required.
 
-Permissions: `sidePanel`, `activeTab`, `clipboardWrite` and loopback host access only. No Google host access/content scripts/download monitoring/storage/cookies. Flow's observed public response blocks cross-origin framing with `X-Frame-Options: SAMEORIGIN`. Authenticated DOM and applicable account-specific automation permission remain unverified. [Full feasibility, security, installation and owner test instructions](docs/FLOW_COMPANION.md). Run the isolated local browser check after building with `pnpm test:extension`; it never tests the live Google service. P0.7 rendering remains outside this milestone.
+P0.6.2 adds **Copy & prepare scene**, a guided queue with remaining scenes/next action/requested settings, existing owner-entered credits and explicitly labelled estimates, and **Refresh & prepare next unfinished**. A clean panel refreshes local progress when focus returns. Drop one local downloaded file into the scene target to import without opening a file chooser; links/multiple files are rejected. Existing source/snapshot/version/duplicate/metadata/quota/review protections remain intact. Preparing saves only the existing `awaiting-generation` local stage; it never submits to Flow or claims observed generation.
+
+For owner-assisted inspection, open the authenticated Flow project, invoke the Companion toolbar icon there, expand **Inspect Flow interface safely**, and click **Inspect visible Flow controls**. One isolated main-frame diagnostic reports recognized canonical labels/roles/control types; it excludes prompt/account values, URLs, credentials and network data. Export the sanitized JSON explicitly if desired. It clears on context change/disconnect or after two minutes. This is diagnostic evidence, **not verified live insertion/settings/progress support**. Prompt insertion/apply/monitoring remain disabled pending actual UI/terms verification; clipboard and manual import work.
+
+Permissions: `sidePanel`, `activeTab`, `clipboardWrite`, **`scripting` for one-shot diagnostics** and loopback host access only. No permanent Google hosts, registered background content scripts, download monitoring, storage or cookies. Reload the unpacked extension after rebuilding (version 0.6.2), and restart the existing API for its scoped preparation route. Preserve the ID/env/data; no new subscription or generation is needed. Flow's historically observed public response blocks cross-origin framing with `X-Frame-Options: SAMEORIGIN`. [Full current capability matrix, eight remaining manual stages, security, install and exact owner test instructions](docs/FLOW_COMPANION.md). `pnpm test:extension` uses offline DOM fixtures and an isolated backend, never the live Google editor. P0.7 rendering remains outside this milestone.
 
 ## OpenAI setup and model selection
 

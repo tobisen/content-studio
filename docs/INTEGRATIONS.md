@@ -1,5 +1,9 @@
 # Integrations
 
+## P0.6.2 Flow Smart Interaction
+
+Adds owner-initiated one-shot main-frame diagnostics through supported Chrome scripting/activeTab, with independent Flow URL guards, canonical-label sanitization, strict report validation and explicit export. No Google network client or credentials. Public research did not reach the authenticated editor; insertion/settings/monitoring/download automation remain disabled. Guided preparation persists through existing revision-checked Media Studio state; credits reuse labelled existing records/rates, and explicit single-local-file drop reuses private imports. Pairing stays restricted to 30 minutes and no paid operation is added. [Current capability matrix and exact owner checks](FLOW_COMPANION.md).
+
 ## P0.6.1 Chrome / Flow Companion
 
 The local extension integrates with Content Studio's existing private production/media stores through explicitly configured extension-Origin pairing and short-lived restricted credentials. The owner's normal Flow tab retains its own authentication. No session transfer, Google credentials, account balance request, private API, Google host permission, content script or generation initiation. Prompt preparation/copying and owner-selected local-file import are implemented; actual Flow input/settings/progress/media DOM capabilities remain unknown. No extra subscription or paid call. The P0.6 disabled Google API fallback is preserved. [Dated feasibility, permissions, security and manual verification](FLOW_COMPANION.md).

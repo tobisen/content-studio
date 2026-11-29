@@ -10,6 +10,7 @@ import {
   companionPromptInputSchema,
   companionImportQuerySchema,
   companionDisconnectedSchema,
+  companionPrepareSchema,
   mediaProjectSchema,
   mediaAssetSchema,
 } from '@content-studio/core'
@@ -110,10 +111,13 @@ export async function registerCompanionRoutes(app: FastifyInstance, media: Media
   })
   app.post('/api/companion/workspace', async (request) => {
     companionPairSchema.parse(request.body)
+    const data = await media.store.read()
     return companionWorkspaceSchema.parse({
       productions: await media.content.store.productions(),
-      assets: (await media.store.read()).assets,
+      assets: data.assets,
       maxFileBytes: env.MEDIA_MAX_FILE_BYTES,
+      flowRates: env.FLOW_PRICING_JSON,
+      flowUsage: data.flowUsage,
     })
   })
   app.post('/api/companion/open', async (request) => {
@@ -139,6 +143,34 @@ export async function registerCompanionRoutes(app: FastifyInstance, media: Media
         work.promptText = input.promptText
         work.imagePrompt = input.imagePrompt
         work.ready = false
+        project.revision++
+        await media.store.write(data)
+      }
+      return mediaProjectSchema.parse(project)
+    })
+  })
+  app.post('/api/companion/prepare', async (request) => {
+    const input = companionPrepareSchema.parse(request.body)
+    await media.origin(input.origin)
+    return media.store.exclusive(async (data) => {
+      const { project } = await media.project(
+        data,
+        input.origin.productionId,
+        input.origin.productionVersion,
+      )
+      if (project.revision !== input.baseRevision)
+        throw new ProviderError(
+          'CONFLICT',
+          'The scene workspace changed. Refresh before preparing it.',
+        )
+      const work = project.scenes.find((scene) => scene.sceneId === input.origin.sceneId)!
+      if (work.ready || work.selectedAssetId || !work.promptText.trim())
+        throw new ProviderError(
+          'INVALID_INPUT',
+          'Prepare a scene with a prompt and no selected take. Review existing footage in Media Studio first.',
+        )
+      if (work.status !== 'awaiting-generation') {
+        work.status = 'awaiting-generation'
         project.revision++
         await media.store.write(data)
       }

@@ -19,7 +19,7 @@ describe('Extension permission and request boundaries', () => {
       await readFile(new URL('../public/manifest.json', import.meta.url), 'utf8'),
     )
     expect(manifest.manifest_version).toBe(3)
-    expect(manifest.permissions).toEqual(['sidePanel', 'activeTab', 'clipboardWrite'])
+    expect(manifest.permissions).toEqual(['sidePanel', 'activeTab', 'clipboardWrite', 'scripting'])
     expect(manifest.host_permissions).toEqual(['http://127.0.0.1/*'])
     for (const field of [
       'externally_connectable',

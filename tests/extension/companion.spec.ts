@@ -5,7 +5,7 @@ import { join, resolve } from 'node:path'
 import { createApp } from '../../apps/api/src/app'
 import { parseEnv } from '../../apps/api/src/env'
 import { contentBrief, samplePackage } from '../fixtures/content'
-import type { Production } from '../../packages/core/src/index'
+import type { Production, MediaProject } from '../../packages/core/src/index'
 
 test('built unpacked extension pairs, imports with exact snapshots, rejects duplicates, and clears credentials', async () => {
   const root = await mkdtemp(join(tmpdir(), 'cs-extension-browser-'))
@@ -91,19 +91,52 @@ test('built unpacked extension pairs, imports with exact snapshots, rejects dupl
     await expect(page.getByLabel('Video prompt', { exact: true })).toHaveValue(
       /Underwater documentary scene/,
     )
+    await page.getByRole('button', { name: 'Copy & prepare scene', exact: true }).click()
+    await expect(page.getByRole('region', { name: 'Guided scene queue' })).toContainText(
+      'Awaiting owner action',
+    )
+    await expect(
+      page.getByRole('button', { name: 'Insert prompt into Flow · unavailable', exact: true }),
+    ).toBeDisabled()
+    await page.getByText('Inspect Flow interface safely', { exact: true }).click()
+    await page.getByRole('button', { name: 'Inspect visible Flow controls', exact: true }).click()
+    await expect(
+      page.getByText('Diagnostic unavailable or context changed.', { exact: false }),
+    ).toBeVisible()
+    await expect(
+      page.getByRole('button', { name: 'Export sanitized diagnostic', exact: true }),
+    ).toHaveCount(0)
     const prompt = 'Exact owner image prompt snapshot for this scene'
     await page.getByLabel('Image prompt', { exact: true }).fill(prompt)
     await page.getByRole('button', { name: 'Save scene prompts', exact: true }).click()
     await expect(page.getByText('Scene prompts saved.', { exact: false })).toBeVisible()
     await page.getByRole('button', { name: 'Copy video prompt', exact: true }).click()
     await expect(page.getByText('Prompt copied.', { exact: false })).toBeVisible()
-    const png = Buffer.from(
-      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Wl2JeYAAAAASUVORK5CYII=',
-      'base64',
-    )
+    const base64 = await page.evaluate(() => {
+      const canvas = document.createElement('canvas')
+      canvas.width = 90
+      canvas.height = 160
+      const context = canvas.getContext('2d')!
+      context.fillStyle = '#206d59'
+      context.fillRect(0, 0, 90, 160)
+      return canvas.toDataURL('image/png').split(',')[1]!
+    })
+    const png = Buffer.from(base64, 'base64')
+    const transfer = await page.evaluateHandle((bytes) => {
+      const value = new DataTransfer()
+      value.items.add(
+        new File(
+          [Uint8Array.from(atob(bytes), (character) => character.charCodeAt(0))],
+          'local-fixture.png',
+          { type: 'image/png' },
+        ),
+      )
+      return value
+    }, base64)
     await page
-      .getByLabel('Import footage', { exact: true })
-      .setInputFiles({ name: 'local-fixture.png', mimeType: 'image/png', buffer: png })
+      .getByRole('region', { name: 'Drop local footage', exact: true })
+      .dispatchEvent('drop', { dataTransfer: transfer })
+    await transfer.dispose()
     await expect(page.getByText('Awaiting review in Media Studio.', { exact: false })).toBeVisible()
     await expect(page.locator('.takes')).toContainText('in-review')
     const stored = (await app.inject({ url: '/api/media/workspace', headers })).json()
@@ -124,6 +157,52 @@ test('built unpacked extension pairs, imports with exact snapshots, rejects dupl
       .getByLabel('Import footage', { exact: true })
       .setInputFiles({ name: 'same-file.png', mimeType: 'image/png', buffer: png })
     await expect(page.getByRole('alert')).toContainText('already imported')
+    const links = await page.evaluateHandle(() => {
+      const value = new DataTransfer()
+      value.setData('text/uri-list', 'https://private.example.test/output.mp4')
+      return value
+    })
+    await page
+      .getByRole('region', { name: 'Drop local footage', exact: true })
+      .dispatchEvent('drop', { dataTransfer: links })
+    await links.dispose()
+    await expect(page.getByRole('alert')).toContainText('Drop one local media file')
+    // Simulated explicit owner review in the isolated backend, not automatic approval by Companion.
+    const reviewed = await app.inject({
+      method: 'POST',
+      url: `/api/media/assets/${stored.assets[0].id}/review`,
+      headers,
+      payload: JSON.stringify({ status: 'approved', notes: 'Owner reviewed synthetic fixture.' }),
+    })
+    expect(reviewed.statusCode).toBe(200)
+    const current = (
+      await app.inject({
+        method: 'POST',
+        url: '/api/media/projects/open',
+        headers,
+        payload: JSON.stringify({ productionId: production.id, productionVersion: 2 }),
+      })
+    ).json<MediaProject>()
+    current.scenes[0]!.ready = true
+    expect(
+      (
+        await app.inject({
+          method: 'POST',
+          url: '/api/media/projects/save',
+          headers,
+          payload: JSON.stringify({ project: current, baseRevision: current.revision }),
+        })
+      ).statusCode,
+    ).toBe(200)
+    await page
+      .getByRole('button', { name: 'Refresh & prepare next unfinished', exact: true })
+      .click()
+    await expect(page.getByLabel('Video prompt', { exact: true })).toHaveValue(
+      /Subject: Ocean scene 2/,
+    )
+    await expect(page.getByRole('region', { name: 'Guided scene queue' })).toContainText(
+      '2 scenes remaining',
+    )
     await page.reload()
     await expect(page.getByText('Disconnected', { exact: true })).toBeVisible()
     await expect(page.getByLabel('Local access token', { exact: true })).toHaveValue('')

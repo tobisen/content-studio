@@ -1,5 +1,12 @@
 # Decisions
 
+## P0.6.2 — 2026-11-29
+
+- Verified PR #5 at approved `938fc29805c931bec8ba1ffb07a51e5e87e90ee1`, successful CI 46254066591, and both available local isolated browser smokes before the owner-approved merge. Merged with expected-head protection as `34c17916a4faf32fbc37207f66074668aa684301`; updated main and created `feature/p0.6.2-flow-interaction`. Authenticated Flow was not verified.
+- Public application remains sign-in-only in research. Official creation docs describe standard video mode/model/ratio/count/length controls, not their actual DOM. Follow the requested fallback: owner-triggered sanitized diagnostics using scripting with activeTab and independent main-frame/origin guards, no Google host grant or page mutations. Export only canonical labels/roles/types; no arbitrary page text/values/URLs/credentials. Bound scans/results/time and discard on context change.
+- Keep prompt insertion, actual settings read/apply, generation monitoring and download observation disabled until reliable UI behavior and applicable terms are verified. General terms/country variants do not establish this owner's automation entitlement. Do not invent selectors or count fixtures as live evidence.
+- Improve the supported path now: combine save/copy/preparation in existing media state, guide remaining scenes/actions with local expected settings and honestly labelled credit references, refresh clean local state on focus and support explicit single-file drop. No unrelated download association or filesystem grants; existing duplicate/quota/snapshot/review pipeline is reused. No generation, spend, retry or new subscription. Stop at P0.6.2 before rendering.
+
 ## P0.6.1 — 2026-11-29
 
 - Owner explicitly approved merging P0.6 after verification. PR #4 matched `ec4c842d21c9fae8ad650c67544218dc5b4e899b`, CI 46251013349 remained successful, and the existing isolated synthetic PNG import/review/manifest/browser smoke passed before merge. Merged with expected-head guard as `3ea16c248b7c2d0f84c7255f644180b8eb82b107`; main updated and `feature/p0.6.1-flow-companion` created. Real-media/codecs/mobile tests are still unconfirmed.

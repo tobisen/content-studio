@@ -1,5 +1,11 @@
 # Quality and release gates
 
+## P0.6.2 targeted gates
+
+Add diagnostic boundary tests to lightweight critical CI: active origin/path, isolated main-frame target, no credentials/production arguments, cancellation before/after injection, changed tab/document, strict sanitized response/origin, timeout and no retry. API/core tests cover revision-safe selected-scene preparation, denial of forged statuses/approval/invalid scene/wrong Origin/selected takes, existing credit provenance and guided readiness/review transitions.
+
+Focused Chromium fixtures exercise textarea/contenteditable/custom roles without changing prompt contents or submitting, password/email/username/account/raw-value/URL exclusion, exact origin self-guards, report/scan bounds and safe unknown-interface behavior. Every fixture request is intercepted before network, including synthetically named Flow URLs; these tests never load the real Flow editor. The existing unpacked-extension smoke is extended for prepare/copy, unsupported diagnostic fallback, real isolated file-drop import, chooser duplicate rejection, URL-drop refusal, explicit owner-review-to-next-scene synchronization and unchanged pairing/reload/disconnect. Authenticated injection/export/editor/settings/progress/download/native Chrome behavior remain owner verification; no live fixture is claimed.
+
 ## P0.6.1 targeted gates
 
 New critical suites cover configured exact extension Origin/Host, local-token pairing, disabled default, invalid IDs/messages/contracts, bounded pairing/session expiry/revocation, unchanged existing authorization, no access to general/paid routes, no secret leakage/provider calls, optimistic scene prompt updates, exact import snapshots, changed-version separation and duplicate rejection. Extension client tests pin the origin, reject redirects, omit ambient cookies, clear credentials/abort requests, validate file/scene boundaries and preserve safe manual fallbacks. Manifest tests guard minimum permissions and absence of content scripts/external messaging/Google hosts.

@@ -208,6 +208,21 @@ footer {
   margin-top: 22px;
   padding: 0 4px;
 }
+.drop-zone {
+  padding: 18px 12px;
+  margin-top: 12px;
+  border: 2px dashed var(--line);
+  border-radius: 8px;
+  font-size: 12px;
+}
+.diagnostic {
+  margin-top: 12px;
+}
+summary {
+  cursor: pointer;
+  color: var(--accent);
+  font-weight: 600;
+}
 :focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 3px;
