@@ -1,7 +1,7 @@
 {
   "name": "content-studio",
   "private": true,
-  "version": "0.5.0",
+  "version": "0.6.0",
   "type": "module",
   "packageManager": "pnpm@9.15.4",
   "engines": {
@@ -16,7 +16,7 @@
     "test:e2e": "playwright test",
     "check": "pnpm lint && pnpm typecheck && pnpm test:critical && pnpm build",
     "format": "prettier --write apps packages tests *.ts *.mjs *.json .github",
-    "test:critical": "vitest run apps/api/src/env.test.ts apps/api/src/voice/voice.test.ts apps/api/src/content/content.test.ts packages/integrations/src/elevenlabs/provider.test.ts packages/integrations/src/openai/provider.test.ts packages/core/src/content.test.ts",
+    "test:critical": "vitest run apps/api/src/env.test.ts apps/api/src/voice/voice.test.ts apps/api/src/content/content.test.ts packages/integrations/src/elevenlabs/provider.test.ts packages/integrations/src/openai/provider.test.ts packages/core/src/content.test.ts apps/api/src/media/media.test.ts apps/api/src/media/inspect.test.ts packages/core/src/media.test.ts apps/api/src/app.test.ts",
     "check:full": "pnpm lint && pnpm typecheck && pnpm test && pnpm build && pnpm test:e2e"
   },
   "devDependencies": {

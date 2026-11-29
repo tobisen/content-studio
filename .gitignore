@@ -12,5 +12,5 @@ test-results/
 .pnpm-store/
 *.tsbuildinfo
 
-# Private generated audio and metadata (never commit).
+# Private productions, media, audio, metadata and usage ledgers (never commit).
 .data/

@@ -81,3 +81,5 @@ export function createMockProviders(): ProviderAdapter[] {
 export * from './elevenlabs/provider.js'
 
 export * from './openai/provider.js'
+
+export * from './google/provider.js'

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useWorkspace } from '../stores/workspace'
 import AppIcon from '../components/AppIcon.vue'
+import MediaEconomy from '../components/MediaEconomy.vue'
 import ContentEconomy from '../components/ContentEconomy.vue'
 const workspace = useWorkspace()
 </script>
@@ -109,8 +110,8 @@ const workspace = useWorkspace()
       <div>
         <h2>Integrations</h2>
         <p>
-          ElevenLabs connection state and mock readiness for future providers. Verification is
-          explicit.
+          ElevenLabs, OpenAI and assisted Flow availability; future providers remain labelled.
+          Verification is explicit.
         </p>
       </div>
       <span class="badge neutral">Local integrations</span>
@@ -152,7 +153,9 @@ const workspace = useWorkspace()
           {{
             provider.mode === 'mock'
               ? 'Mock adapter · no live usage'
-              : 'Real adapter · generation requires approval'
+              : provider.id === 'veo'
+                ? 'Direct API disabled · use assisted Flow'
+                : 'Real adapter · generation requires approval'
           }}
         </div>
       </article>
@@ -166,6 +169,7 @@ const workspace = useWorkspace()
     </div>
   </section>
   <ContentEconomy />
+  <MediaEconomy />
   <section class="card settings-card install-help">
     <AppIcon name="download" :size="24" />
     <div>

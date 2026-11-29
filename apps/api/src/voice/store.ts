@@ -151,6 +151,17 @@ export class VoiceStore {
   async writeAudio(id: string, audio: Uint8Array) {
     await writeFile(join(this.directory, 'audio', `${id}.mp3`), audio, { flag: 'wx', mode: 0o600 })
   }
+  async assertAudioFile(id: string, bytes: number) {
+    try {
+      if ((await stat(join(this.directory, 'audio', `${id}.mp3`))).size !== bytes)
+        throw Error('Size mismatch')
+    } catch {
+      throw new ProviderError(
+        'STORAGE',
+        'Saved narration audio is missing or has a different size. Restore it before assembly.',
+      )
+    }
+  }
   async readAudio(id: string) {
     return readFile(join(this.directory, 'audio', `${id}.mp3`))
   }

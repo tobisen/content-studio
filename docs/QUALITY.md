@@ -19,3 +19,11 @@ P0.5 critical coverage: strict Responses output, token/deadline/error handling, 
 AI facts are unverified. Generated plans must cover narration once, sequentially, with scene totals close to target and a reasonable estimated narration duration. Owner edits may retain warnings for review. Real narration pace varies by language/voice; verify actual audio/footage before render. Never loop footage to cover an excessive script. Later publishing gates must check facts, rights, format, captions, audio, originality and owner approval. No publishing is implemented here.
 
 Record actual commands/results and manual verification gaps in STATUS.md, distinguishing owner reports, mocks and independently observed live results.
+
+## P0.6 targeted gates
+
+Critical suites cover real private binary import and image inspection, executable/type spoof rejection, auth/Origin/secret isolation, size/quota/cleanup, ranged reads, duplicate/restart behavior, version/scene association integrity, stale-save rejection, explicit reuse/review, narration/media file references, readiness/manifest persistence and manual credits. Inspector tests cover missing ffprobe and failed inspection; video business-logic tests inject trusted metadata rather than pretending synthetic headers are valid decoded clips. No external Google calls occur.
+
+One focused desktop browser flow uses the actual isolated Node API and a synthetic portrait PNG: edited prompt → import/preview → owner approval/readiness → reload → manifest export with missing-scene/audio warnings → filtered Library. Provider keys are blank and generation routes are blocked; all private data goes to a temporary test root cleaned afterward. Existing OpenAI/ElevenLabs critical suites remain in lightweight CI. Full visual/navigation/E2E regression is available manually, not repeatedly executed.
+
+Physical mobile/MOV/codec playback, real Flow output quality and owner workflow remain manual verification. No new paid generation is needed: import an existing downloaded clip. Inspect visual anatomy, motion, continuity, prompt adherence, rights and facts manually; no AI visual inspection or assembly/render quality is claimed.

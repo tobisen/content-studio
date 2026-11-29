@@ -35,3 +35,12 @@ Accepted working baseline: private repository, PWA, Vue/Vite/TypeScript, first c
 - Reserve complete token ceilings before spending, include conservative input/cache allowance and track UTC monthly commitments separately from actual billing. No account balance assumptions.
 - Store editable content versions; keep brief/status as current metadata, exports truthful about unsaved editor drafts, and narration transfer explicit with immutable production/version references. No automatic audio, truncation or paid splitting.
 - Stop at P0.5; P0.6 Flow/Veo is not implemented. Real OpenAI paid smoke requires owner approval.
+
+## P0.6 — 2026-11-29
+
+- Verified PR #3 unchanged at `f1e517ce45a756d6222b15234496d4081a30424b` and CI 46202702362 green; merged with expected-head guard as `774c7b015ee28cf5baae9777c4dc97b6cfcf9ea2`. Owner accepts reported OpenAI live scope; do not repeat paid OpenAI/ElevenLabs tests.
+- Make assisted Flow the default usable mode to use existing subscription access. No official Flow account API/credit conversion was verified. All Flow actions stay owner-operated; never invent generation progress.
+- Official Gemini Veo previews retired October 22. Use the expressly allowed disabled adapter boundary, documenting Omni/Cloud alternatives and unvalidated billing/operation migration. No automatic paid substitution or new subscription. A key alone cannot enable the adapter; true enablement is rejected.
+- Keep local filesystem storage and existing security. Stream uploads, identify actual signatures, bound disk/metadata/inspection, provide authorized file ranges and preserve generated filenames. Add only small server-side file-type/image-size libraries; optional ffprobe for inspection only. No renderer/queue/database.
+- Use version-specific ordinal scene IDs with scene fingerprints, optimistic revisions and explicit reattachment/fresh review. Persist prompt snapshots/takes, owner notes and assembly snapshots; no silent old take reuse, automatic clip splitting or looping.
+- Maintain credit units separately from API USD, manual entries separately from estimates, actual billing unavailable. No extra paid prompt composition or provider smoke test. Stop before P0.7 rendering.

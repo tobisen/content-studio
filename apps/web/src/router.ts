@@ -22,6 +22,18 @@ export const router = createRouter({
       meta: { title: 'Studio' },
     },
     {
+      path: '/studio/media',
+      name: 'media',
+      component: () => import('./views/MediaStudioView.vue'),
+      meta: { title: 'Media Studio' },
+    },
+    {
+      path: '/library',
+      name: 'library',
+      component: () => import('./views/LibraryView.vue'),
+      meta: { title: 'Library' },
+    },
+    {
       path: '/content',
       name: 'content',
       component: () => import('./views/ContentEngineView.vue'),
@@ -34,7 +46,9 @@ export const router = createRouter({
       meta: { title: 'Economy' },
     },
     ...moduleDefinitions
-      .filter((module) => !['overview', 'settings', 'studio', 'economy'].includes(module.id))
+      .filter(
+        (module) => !['overview', 'settings', 'studio', 'economy', 'library'].includes(module.id),
+      )
       .map((module) => ({
         path: `/${module.id}`,
         name: module.id,

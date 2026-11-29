@@ -1,10 +1,10 @@
 # Architecture
 
-## Current implementation — P0.5
+## Current implementation — P0.6
 
 pnpm 9.15.4 monorepo, Node 22.13+ (22.x recommended; Node 24+ accepted):
 
-- `apps/web`: Vue 3/Vite 7/strict TypeScript, Pinia, Router, Tailwind 4, light/dark themes, responsive navigation and installable PWA. Overview retains labelled fictional data. Studio contains Voice Studio and Content Engine; Library shows authorized saved local audio separately from demo productions.
+- `apps/web`: Vue 3/Vite 7/strict TypeScript, Pinia, Router, Tailwind 4, light/dark themes, responsive navigation and installable PWA. Overview retains labelled fictional data. Studio contains Voice Studio, Content Engine and Media Studio; Library shows authorized real productions/audio/media separately from demo examples.
 - `apps/api`: Fastify 5, Zod server env validation, dotenv from API working directory, tsx development and tsup production ESM with bundled shared workspace sources. Real ElevenLabs operations run only here. `music-metadata` measures duration from returned MP3 frames; the browser can also read the file's audio metadata.
 - `packages/core`: shared navigation, channel and voice schemas. Incoming requests, provider payloads, API responses and frontend responses are validated. English channel defaults to Extraordinary Earth.
 - `packages/integrations`: real ElevenLabs and OpenAI fetch adapters plus future-provider mocks. No SDK retry behavior. Fixed official provider origin, redirect rejection, bounded response sizes, request deadlines, concurrency and sanitized typed errors.
@@ -25,7 +25,7 @@ flowchart LR
 
 ## HTTP boundaries
 
-Public local endpoints make no provider calls: `GET /api/health` (v0.5.0, `local-workspace`), `/api/channels`, `/api/integrations` (cached/configured states; `mixed` real/mock sources) and `/api/elevenlabs/config` (non-secret readiness/limits only).
+Public local endpoints make no provider calls: `GET /api/health` (v0.6.0, `local-workspace`), `/api/channels`, `/api/integrations` (cached/configured states; `mixed` real/mock sources) and `/api/elevenlabs/config` (non-secret readiness/limits only).
 
 Protected endpoints require a separate Bearer `LOCAL_ACCESS_TOKEN`:
 
@@ -60,7 +60,7 @@ The persistent HMAC key is independent of credentials, so token/key rotation doe
 
 ## Deferred architecture
 
-Supabase PostgreSQL/Auth/Storage with RLS, durable jobs/leases, FFmpeg, budgets, approvals and publishing reconciliation remain future work. Manual import remains a first-class planned path. Productions stay separate from platform publications. Hosting and exact queue implementation are unselected. Stop at P0.5; Flow/Veo integration has not started.
+Supabase PostgreSQL/Auth/Storage with RLS, durable jobs/leases, FFmpeg, budgets, approvals and publishing reconciliation remain future work. Manual import is implemented in P0.6; rendering remains future work. Productions stay separate from platform publications. Hosting and exact queue implementation are unselected. Stop at P0.6; FFmpeg rendering has not started.
 
 ## P0.5 Content Engine
 
@@ -77,3 +77,17 @@ Voice transfer saves the production first, carries complete narration and produc
 Production files necessarily contain script/brief text. Usage receipts and logs do not. API/private responses remain no-store and outside the PWA cache. Actual billing/account balances are unavailable; Economy distinguishes reservations, provider token counts and conservative token-based cost estimates.
 
 Vite development HTTP file access is restricted to web sources, shared browser schemas and dependencies; API sources, environment files and `.data` are excluded. Keep custom private data directories outside browser-source/dependency roots. This prevents development file serving from bypassing API authorization. Production preview serves built static files only.
+
+## P0.6 Media Studio
+
+`/studio/media` is a real scene workspace; `/studio` remains Voice Studio. `/library` now filters and previews private packages/audio/video/stills, separate from demo samples. Media/production/audio reads require the existing local token/Host/Origin/Fetch Metadata rules. Protected `/api/media/*` covers project open/save, binary import, explicit take attachment/review/inspection, authorized ranged file reads, Flow records/balance/defaults and manifest snapshots. Public `/api/media/config` reports non-secret limits, assisted availability and the disabled direct API boundary. No page-load provider calls.
+
+The default Flow workflow is copy prompt → external owner generation/download → private import → select/review/approve → explicit scene readiness. A deterministic shared composer uses configurable channel defaults and scene data, never an extra OpenAI call. Manual activity never shows a fabricated generating state. Google direct generation/verification/polling are unsupported; no network client, operations, paid ledger or automatic retries exist. See [dated feasibility](GOOGLE_VIDEO.md) for retired Gemini Veo previews and migration uncertainties.
+
+A separate `MEDIA_DATA_DIR` contains UUID-named binary files and one schema-validated atomic metadata index. Imports require authorization **before** accepting bytes, stream through SHA-256/size enforcement into a private exclusive temp file, inspect a strict signature whitelist, then rename and publish metadata under an exclusive directory lock. Size defaults 100 MiB/file, quota 2 GiB; hard configurable maxima 512 MiB/file and 100 GiB/store. Binaries/orphans count against quota. Limits: 1000 binary files, 2000 associations, 1000 project workspaces/manual usage entries and 8 MiB index. Manifest snapshots replace previous snapshots per production/version. Preview Blob memory on the browser is bounded by the configured file cap; server transfers stream and accept authorized single byte ranges. Original filenames are display metadata only; no caller-supplied disk paths or external URL imports.
+
+`file-type` identifies actual container/image signatures; executable/SVG/unknown files are rejected. `image-size` inspects up to 2 MiB of image headers. Optional local `ffprobe` inspects video with a 15-second deadline, 64 KiB output bound and file-only protocol whitelist. Missing executable leaves metadata unavailable; malformed/timed-out inspection rejects. No rendering, transcoding, full image decoding, malware scan or AI visual inspection is claimed. MOV/codec playback is browser-dependent.
+
+Assets attach to exact production/version/ordinal scene IDs with a source-scene hash. New versions start empty; explicit reattachment reuses binary bytes with a new association and unapproved review. Server validates scene selection, immutable identities, optimistic project revisions and saved narration origins. Structural warnings cover missing/unapproved/short/unknown/wrong-ratio media and missing narration. Review/inspection resets readiness; changing project revision invalidates its persisted manifest. Manifest creation rechecks selected file existence/size and narration file existence/size, version currency, timing and approvals. Images use planned holds, never fabricated durations. Known-video duration excludes unavailable metadata. Exports are owner-review snapshots: P0.7 must revalidate current production/version/revision/reviews/files before any render.
+
+Crash recovery: stop all API processes, back up the **entire** private media directory, inspect `index.json`, temp/orphan files and `.write-lock`, restore consistent files/index, then remove only the reviewed stale lock. No automatic lock removal, orphan cleanup, delete UI or migration is performed. Keep content/audio ledgers and keys intact; media recovery never resets provider spending ledgers. One local owner/API process remains supported.

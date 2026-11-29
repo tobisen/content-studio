@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { fileURLToPath } from 'node:url'
 import { parseEnv } from './env'
 describe('server environment', () => {
   it('starts without secrets and defaults to loopback', () => {
@@ -66,5 +67,27 @@ describe('OpenAI configuration safety', () => {
       expect(String(cause)).not.toContain('private-invalid-value')
       expect(String(cause)).not.toContain('a'.repeat(32))
     }
+  })
+})
+
+describe('P0.6 media safety configuration', () => {
+  it('keeps direct spending disabled and bounds private storage', () => {
+    const env = parseEnv({})
+    expect(env.GOOGLE_VIDEO_ENABLE_GENERATION).toBe('false')
+    expect(env.MEDIA_MAX_FILE_BYTES).toBe(104857600)
+    expect(env.MEDIA_STORAGE_MAX_BYTES).toBe(2147483648)
+    expect(() => parseEnv({ GOOGLE_VIDEO_ENABLE_GENERATION: 'true' })).toThrow(
+      'GOOGLE_VIDEO_ENABLE_GENERATION',
+    )
+    expect(() => parseEnv({ MEDIA_DATA_DIR: '.data/voice' })).toThrow('MEDIA_DATA_DIR')
+    expect(() =>
+      parseEnv({
+        MEDIA_DATA_DIR: fileURLToPath(new URL('../../web/..private-media', import.meta.url)),
+      }),
+    ).toThrow('MEDIA_DATA_DIR')
+    expect(() => parseEnv({ MEDIA_MAX_FILE_BYTES: '999999999' })).toThrow('MEDIA_MAX_FILE_BYTES')
+    expect(() =>
+      parseEnv({ GOOGLE_API_KEY: 'x'.repeat(32), LOCAL_ACCESS_TOKEN: 'x'.repeat(32) }),
+    ).toThrow('GOOGLE_API_KEY')
   })
 })
