@@ -1,5 +1,11 @@
 # Quality and release gates
 
+## P0.6.3 prompt integration gates
+
+Critical CI includes flow-prompt-session and scene-workflow suites: fixed bounded text/nonce/deadline arguments without credentials/production IDs, protected follow-up replacement, access/origin/main-frame/schema/context/cancellation/timeouts and no retry, plus local next-scene eligibility/version/footage/review safety. Browser fixtures test Swedish recognized contenteditable with focusable=false, literal multiline/spaces/HTML text, standard input events, protected/changed/expired confirmations, duplicate and unknown editors, read-only/rich/limited refusal, visibility, immediate/delayed application rejection, blur/re-render persistence, cancellation and read-only re-verification without mutation.
+
+Actual native toolbar/side-panel tests run the compiled combined prepare/insert action, no-write already-present path, Keep/Replace and explicit re-verification; generation counters stay zero. Existing paired import smoke checks auto-next preparation and unapproved media, duplicate/version/snapshot/review and clipboard fallback. All Google URLs are intercepted offline; backends/data are isolated on 5302/5303. Do not substitute those results for the required authenticated live insertion smoke. Owner already confirmed access/inspection/v2 export/discovered editor; picker is unavailable live. [Exact live smoke: insert only, no submit or spending](FLOW_PROMPT_INTEGRATION.md).
+
 ## P0.6.2.2 control-discovery gates
 
 Critical controller tests cover fixed category/random nonce and isolated main-frame arguments, access/origin/category refusal, nonce-only cancellation, late-result rejection, closed schemas/category matching and bounded 31 s timeout with no selection retry. Existing pairing/client/import/permission tests remain required. Browser fixtures cover native click/double-click/key suppression without generation, highlight, multiline contenteditable preservation, English/Swedish semantics, unknown controls, header/nav controls, editor-before-video budget ordering, exclusions, open/closed shadows, same/cross-origin frames, sensitive refusal, origin/operation/session guards, Escape/cancel/focus/page lifecycle and 30 s expiry/cleanup. Every Flow URL serves an offline fixture; no owner profile, live Google request or credits.

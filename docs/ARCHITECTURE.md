@@ -1,5 +1,11 @@
 # Architecture
 
+## P0.6.3 explicit prompt integration
+
+`flow-prompt-contract.ts` validates closed text/request/result boundaries; `flow-prompt-session.ts` guards owning-window tab/permission, frame/origin/schema/epoch/deadlines and nonce-bound confirmation. `runFlowPageTask` reuses existing semantic evidence for a separate prompt-only uniqueness check, then performs only explicit Range/beforeinput/input editing of the observed main-frame light-DOM contenteditable host. Existing content is protected; immediate/blur/render read-back and explicit read-only re-verification disclose mismatches without retry. No picker dependency (unavailable live), generic bridge, credentials/production IDs in page or raw page text returned. Only selected text crosses after an explicit insert/verify action.
+
+`App.vue` coordinates save/prepare/insert with existing revision-checked routes, context cancellation and copy fallback. `scene-workflow.ts` chooses another eligible local scene after successful import; preparation never approves footage or writes to Flow. No backend route/schema/permission change. [Full current contract, terms and owner smoke](FLOW_PROMPT_INTEGRATION.md). Earlier P0.6.2 boundaries below are historical where superseded; live insertion remains pending owner verification.
+
 ## P0.6.2.2 discovery and explicit identification
 
 `flow-page.ts` is a self-contained function serialized by Chrome; its fixed scan/pick/nonce-cancel operations accept no selectors/scripts/URLs/credentials. `flow-diagnostic.ts` holds strict v2 closed-vocabulary schemas. `flow-session.ts` gates owning-window active Flow access, main-frame isolated execution, operation epoch/tab/URL/origin/category/schema and 5 s scan / 31 s picker deadlines. The paired UI invalidates reports on context, permission and session changes. No backend/auth/data changes or new permission.

@@ -3,7 +3,7 @@ export { isFlowUrl, flowUrl } from './flow-url'
 export async function inspectFlowTab() {
   try {
     await currentFlowTab()
-    return 'Google Flow tab detected. Prompt input, settings, progress and generated media are unverified. Copy the prompt and paste it in Flow.'
+    return 'Google Flow tab detected. Use Check prompt editor or explicitly Insert prompt into Flow. Model/settings, generation and downloads remain manual.'
   } catch (cause) {
     return safeFlowError(cause)
   }

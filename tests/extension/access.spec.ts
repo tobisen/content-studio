@@ -88,8 +88,8 @@ test('native toolbar grants, retains, revokes and restores side-panel access; op
         ].includes(route.request().url())
       )
         return route.fulfill({
-          contentType: 'text/html',
-          body: '<textarea aria-label="Prompt">Offline fixture only</textarea><button aria-label="Generate" onclick="window.submits++">Generate</button><script>window.submits=0</script>',
+          contentType: 'text/html; charset=utf-8',
+          body: '<div role="textbox" contenteditable="true" aria-multiline="true" aria-label="Beskriv din video" style="width:400px;min-height:60px"></div><button aria-label="Generate" onclick="window.submits++">Generate</button><script>window.submits=0;window.inputs=0;document.addEventListener("input",()=>window.inputs++)</script>',
         })
       if (route.request().url().startsWith(`chrome-extension://${id}/`)) return route.continue()
       return route.abort()
@@ -165,7 +165,7 @@ test('native toolbar grants, retains, revokes and restores side-panel access; op
     await panel.evaluate("document.querySelector('details.diagnostic').open=true; true")
     await click('Inspect visible Flow controls')
     await expect.poll(text).toContain('Diagnostic only · interface and settings remain unverified.')
-    await expect.poll(text).toContain('textarea')
+    await expect.poll(text).toContain('contenteditable')
     expect(await page.evaluate('window.submits')).toBe(0)
     // Real native panel -> serialized production picker -> native pointer input on the active tab.
     await panel.evaluate(
@@ -184,6 +184,34 @@ test('native toolbar grants, retains, revokes and restores side-panel access; op
     await page.keyboard.press('Escape')
     await expect.poll(text).toContain('Identification: cancelled')
     await expect(page.locator('[data-content-studio-picker]')).toHaveCount(0)
+    // Explicit combined action saves/prepares the scene, then runs the compiled input transaction.
+    const intended = 'Offline native scene prompt\nSecond line with Swedish idé'
+    await panel.evaluate(
+      `document.querySelector('textarea').value=${JSON.stringify(intended)}; document.querySelector('textarea').dispatchEvent(new Event('input',{bubbles:true})); true`,
+    )
+    await click('Prepare & insert scene')
+    await expect.poll(text).toContain('Prompt inserted. Read-back matched immediately')
+    expect(await page.locator('[contenteditable]').innerText()).toBe(intended)
+    expect(await page.evaluate('window.submits')).toBe(0)
+    await click('Insert prompt into Flow')
+    await expect.poll(text).toContain('The intended prompt is already present')
+    expect(await page.evaluate('window.inputs')).toBe(1)
+    await panel.evaluate(
+      `document.querySelector('textarea').value='Replacement prompt'; document.querySelector('textarea').dispatchEvent(new Event('input',{bubbles:true})); true`,
+    )
+    await click('Insert prompt into Flow')
+    await expect.poll(text).toContain('Flow contains an existing prompt')
+    expect(await page.locator('[contenteditable]').innerText()).toBe(intended)
+    await click('Keep existing prompt')
+    await click('Insert prompt into Flow')
+    await expect.poll(text).toContain('Flow contains an existing prompt')
+    await click('Replace existing Flow prompt')
+    await expect.poll(text).toContain('Prompt inserted. Read-back matched immediately')
+    expect(await page.locator('[contenteditable]').innerText()).toBe('Replacement prompt')
+    expect(await page.evaluate('window.submits')).toBe(0)
+    await click('Verify prompt after UI changes')
+    await expect.poll(text).toContain('Prompt verification passed after current UI updates')
+    expect(await page.evaluate('window.inputs')).toBe(2)
     await page.goto(fixtureUrl + '/same-origin')
     expect(
       await panel.evaluate(

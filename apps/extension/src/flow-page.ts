@@ -1,3 +1,4 @@
+import type { FlowPromptRequest, FlowPromptResult } from './flow-prompt-contract'
 import type {
   ControlEvidence,
   FlowDiagnostic,
@@ -6,10 +7,11 @@ import type {
 } from './flow-diagnostic'
 
 // Chrome serializes this function. All runtime helpers intentionally live inside it.
-// Fixed scan/pick/cancel operations only: no caller selectors, scripts, URLs or production data.
+// Fixed diagnostic/picker/prompt operations only: no caller selectors, scripts or URLs.
+// Only explicit prompt-insert/verify operations receive the selected text; never credentials.
 export async function runFlowPageTask(
-  request: FlowPageRequest,
-): Promise<FlowDiagnostic | FlowPickerResult | { cancelled: true } | null> {
+  request: FlowPageRequest | FlowPromptRequest,
+): Promise<FlowDiagnostic | FlowPickerResult | FlowPromptResult | { cancelled: true } | null> {
   const categories = [
     'prompt',
     'model',
@@ -20,15 +22,49 @@ export async function runFlowPageTask(
     'download',
     'visible-video',
   ]
-  if (!request || !['scan', 'pick', 'cancel'].includes(request.action)) return null
+  if (
+    !request ||
+    ![
+      'scan',
+      'pick',
+      'cancel',
+      'prompt-check',
+      'prompt-insert',
+      'prompt-verify',
+      'prompt-cancel',
+    ].includes(request.action)
+  )
+    return null
   const keys =
-    request.action === 'scan'
+    request.action === 'scan' || request.action === 'prompt-check'
       ? ['action']
-      : request.action === 'pick'
-        ? ['action', 'nonce', 'category']
-        : ['action', 'nonce']
+      : request.action === 'prompt-insert'
+        ? ['action', 'nonce', 'text', 'replace', 'deadline']
+        : request.action === 'prompt-verify'
+          ? ['action', 'nonce', 'text', 'deadline']
+          : request.action === 'pick'
+            ? ['action', 'nonce', 'category']
+            : ['action', 'nonce']
   if (Object.keys(request).some((key) => !keys.includes(key))) return null
-  if (request.action !== 'scan' && !/^[a-f0-9]{32}$/.test(request.nonce)) return null
+  if (
+    request.action !== 'scan' &&
+    request.action !== 'prompt-check' &&
+    (typeof request.nonce !== 'string' || !/^[a-f0-9]{32}$/.test(request.nonce))
+  )
+    return null
+  if (
+    (request.action === 'prompt-insert' || request.action === 'prompt-verify') &&
+    (typeof request.text !== 'string' ||
+      !request.text.trim() ||
+      request.text.length > 24000 ||
+      Array.from(request.text).some((char) => {
+        const code = char.charCodeAt(0)
+        return code === 127 || (code < 32 && ![9, 10, 13].includes(code))
+      }) ||
+      (request.action === 'prompt-insert' && typeof request.replace !== 'boolean') ||
+      !Number.isFinite(request.deadline))
+  )
+    return null
   if (request.action === 'pick' && !categories.includes(request.category)) return null
   function allowed(doc: Document) {
     try {
@@ -59,6 +95,15 @@ export async function runFlowPageTask(
   const memory = globalThis as typeof globalThis & {
     __contentStudioControlPicker?: { nonce: string; cancel: () => void; shield: HTMLElement }
     __contentStudioCancelledPickers?: string[]
+    __contentStudioPrompt?: {
+      nonce: string
+      element: HTMLElement
+      original: string
+      intended: string
+      url: string
+      expires: number
+    }
+    __contentStudioCancelledPrompts?: string[]
   }
   if (request.action === 'cancel') {
     memory.__contentStudioCancelledPickers = [
@@ -72,6 +117,19 @@ export async function runFlowPageTask(
     }, 30000)
     if (memory.__contentStudioControlPicker?.nonce === nonce)
       memory.__contentStudioControlPicker.cancel()
+    return { cancelled: true }
+  }
+  if (request.action === 'prompt-cancel') {
+    const nonce = request.nonce
+    memory.__contentStudioCancelledPrompts = [
+      ...(memory.__contentStudioCancelledPrompts ?? []).slice(-3),
+      nonce,
+    ]
+    if (memory.__contentStudioPrompt?.nonce === nonce) delete memory.__contentStudioPrompt
+    setTimeout(() => {
+      memory.__contentStudioCancelledPrompts =
+        memory.__contentStudioCancelledPrompts?.filter((item) => item !== nonce) ?? []
+    }, 5000)
     return { cancelled: true }
   }
   const selector =
@@ -385,6 +443,273 @@ export async function runFlowPageTask(
       return doc && allowed(doc) && doc.defaultView!.location.origin === origin ? doc : null
     } catch {
       return null
+    }
+  }
+  if (
+    request.action === 'prompt-check' ||
+    request.action === 'prompt-insert' ||
+    request.action === 'prompt-verify'
+  ) {
+    const result: FlowPromptResult = {
+      version: 1,
+      origin,
+      status: 'not-found',
+      candidates: 0,
+      eligibleEditors: 0,
+      otherEditors: 0,
+      existingContent: false,
+      immediateMatch: false,
+      persistedMatch: false,
+      submissionPerformed: false,
+    }
+    function locate() {
+      // Independent of the generic diagnostic's structural walk and 40-control result cap.
+      // Only the owner-observed main-frame/light-DOM editing host is supported for mutation.
+      const nodes = document.querySelectorAll('[contenteditable],[role="textbox"],textarea')
+      result.candidates = Math.min(129, nodes.length)
+      result.eligibleEditors = 0
+      result.otherEditors = 0
+      if (nodes.length > 128) {
+        result.status = 'scan-limit'
+        return null
+      }
+      const eligible: HTMLElement[] = []
+      for (const node of nodes) {
+        const el = node as HTMLElement
+        if (sensitive(el) || visibility(el) !== 'visible') continue
+        if (!el.isContentEditable && !el.matches('textarea,input[type="text"],[role="textbox"]'))
+          continue
+        // Descendants inheriting editability are not independent editing hosts.
+        if (el.isContentEditable && (parent(el) as HTMLElement | null)?.isContentEditable) continue
+        const info = evidence(el, 0, 0)
+        if (el.matches('input,textarea') && info.kind !== 'prompt' && info.hasAccessibleLabel)
+          continue
+        if (
+          info.kind === 'prompt' &&
+          info.role === 'textbox' &&
+          info.tag === 'div' &&
+          info.controlType === 'contenteditable' &&
+          info.contentEditable === 'true' &&
+          info.enabled &&
+          info.editable &&
+          !el.closest('[aria-disabled="true"],[aria-readonly="true"]') &&
+          info.ariaMultiline === true &&
+          info.labelSource === 'aria-label' &&
+          info.shadowDepth === 0 &&
+          info.frameDepth === 0
+        )
+          eligible.push(el)
+        else result.otherEditors++
+      }
+      result.eligibleEditors = eligible.length
+      if (eligible.length > 1 || (eligible.length && result.otherEditors)) {
+        result.status = 'ambiguous'
+        return null
+      }
+      if (!eligible.length) {
+        result.status = result.otherEditors ? 'unsupported-editor' : 'not-found'
+        return null
+      }
+      const el = eligible[0]!
+      // Do not delete attachments, embedded controls or non-editable islands, even after consent.
+      if (
+        el.querySelector(
+          'input,textarea,button,img,video,iframe,script,style,svg,[contenteditable="false"]',
+        ) ||
+        el.querySelectorAll('*').length > 512 ||
+        (el.textContent?.length ?? 0) > 24000
+      ) {
+        result.status = 'unsupported-editor'
+        return null
+      }
+      return el
+    }
+    const read = (el: HTMLElement) => el.innerText.replace(/\r\n?/g, '\n')
+    if (memory.__contentStudioControlPicker) {
+      result.status = 'picker-active'
+      return result
+    }
+    const editor = locate()
+    if (!editor) return result
+    const original = read(editor)
+    if (original.length > 24000) {
+      result.status = 'unsupported-editor'
+      return result
+    }
+    result.existingContent = original.length > 0 || (editor.textContent?.length ?? 0) > 0
+    if (request.action === 'prompt-check') {
+      result.status = 'ready'
+      return result
+    }
+    const { nonce, deadline } = request
+    const verifying = request.action === 'prompt-verify',
+      replace = request.action === 'prompt-insert' && request.replace
+    if (Date.now() >= deadline || deadline > Date.now() + 4000) {
+      result.status = 'expired'
+      return result
+    }
+    const intended = request.text.replace(/\r\n?/g, '\n'),
+      url = location.href
+    const release = () => {
+      if (memory.__contentStudioPrompt?.nonce === nonce) delete memory.__contentStudioPrompt
+    }
+    if (memory.__contentStudioCancelledPrompts?.includes(nonce)) {
+      result.status = 'cancelled'
+      return result
+    }
+    const pending = memory.__contentStudioPrompt
+    if (verifying) {
+      memory.__contentStudioPrompt = {
+        nonce,
+        element: editor,
+        original,
+        intended,
+        url,
+        expires: Date.now() + 4000,
+      }
+    } else if (replace) {
+      if (!pending || pending.nonce !== nonce || Date.now() >= pending.expires) {
+        result.status = 'expired'
+        release()
+        return result
+      }
+      if (
+        pending.element !== editor ||
+        pending.url !== url ||
+        pending.intended !== intended ||
+        pending.original !== original
+      ) {
+        result.status = 'editor-changed'
+        release()
+        return result
+      }
+    } else {
+      memory.__contentStudioPrompt = {
+        nonce,
+        element: editor,
+        original,
+        intended,
+        url,
+        expires: Date.now() + 30000,
+      }
+      // Timer captures only the nonce; prompt contents remain page-local and are never returned.
+      setTimeout(() => {
+        if (
+          memory.__contentStudioPrompt?.nonce === nonce &&
+          Date.now() >= memory.__contentStudioPrompt.expires
+        )
+          delete memory.__contentStudioPrompt
+      }, 30000)
+      if (result.existingContent && original !== intended) {
+        result.status = 'confirmation-required'
+        return result
+      }
+    }
+    // Once consent is accepted, the short edit/verification deadline replaces the consent window.
+    if (memory.__contentStudioPrompt?.nonce === nonce)
+      memory.__contentStudioPrompt.expires = Date.now() + 4000
+    setTimeout(() => {
+      if (memory.__contentStudioPrompt?.nonce === nonce) delete memory.__contentStudioPrompt
+    }, 4000)
+    function current() {
+      return (
+        Date.now() < deadline &&
+        allowed(document) &&
+        location.href === url &&
+        memory.__contentStudioPrompt?.nonce === nonce &&
+        !memory.__contentStudioCancelledPrompts?.includes(nonce)
+      )
+    }
+    function matches() {
+      if (!current()) {
+        result.status = 'cancelled'
+        return false
+      }
+      const target = locate()
+      if (!target || read(target) !== intended) {
+        result.status = 'verification-failed'
+        return false
+      }
+      return true
+    }
+    try {
+      const alreadyPresent = original === intended
+      if (verifying && !alreadyPresent) {
+        result.status = 'verification-failed'
+        return result
+      }
+      if (!alreadyPresent) {
+        editor.focus({ preventScroll: true })
+        if (
+          !current() ||
+          document.activeElement !== editor ||
+          locate() !== editor ||
+          read(editor) !== original
+        ) {
+          result.status = 'editor-changed'
+          return result
+        }
+        const accepted = editor.dispatchEvent(
+          new InputEvent('beforeinput', {
+            inputType: 'insertText',
+            data: intended,
+            bubbles: true,
+            composed: true,
+            cancelable: true,
+          }),
+        )
+        if (!accepted) {
+          result.status = 'input-rejected'
+          return result
+        }
+        // A beforeinput handler may re-render, change the text or navigate. Revalidate before writing.
+        if (
+          !current() ||
+          locate() !== editor ||
+          read(editor) !== original ||
+          document.activeElement !== editor
+        ) {
+          result.status = 'editor-changed'
+          return result
+        }
+        const range = document.createRange(),
+          span = document.createElement('span')
+        // A text node avoids HTML interpretation; pre-wrap preserves spaces, blank/trailing lines.
+        span.style.whiteSpace = 'pre-wrap'
+        span.append(document.createTextNode(intended))
+        range.selectNodeContents(editor)
+        range.deleteContents()
+        range.insertNode(span)
+        range.selectNodeContents(span)
+        range.collapse(false)
+        const selection = window.getSelection()
+        selection?.removeAllRanges()
+        selection?.addRange(range)
+        editor.dispatchEvent(
+          new InputEvent('input', {
+            inputType: 'insertText',
+            data: intended,
+            bubbles: true,
+            composed: true,
+          }),
+        )
+      }
+      result.immediateMatch = matches()
+      if (!result.immediateMatch) return result
+      // Let ordinary blur handlers, rendering and delayed controlled-editor updates run.
+      if (!verifying && document.activeElement === editor) editor.blur()
+      for (const delay of [0, 250, 750]) {
+        await new Promise<void>((resolve) => setTimeout(resolve, delay))
+        if (!matches()) return result
+      }
+      result.persistedMatch = true
+      result.status = verifying ? 'verified' : alreadyPresent ? 'already-present' : 'inserted'
+      return result
+    } catch {
+      result.status = 'verification-failed'
+      return result
+    } finally {
+      release()
     }
   }
   if (request.action === 'scan') {

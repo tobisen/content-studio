@@ -1,5 +1,7 @@
 # Proposed data model (not yet implemented)
 
+P0.6.3 adds no persisted model or migration. Existing revision-protected prompt/preparation/import records remain authoritative. Prompt insertion/verification status and overwrite consent are transient panel/page memory only, with closed safe result fields and expiry; no Flow editor text, selector or credential is stored/exported. Auto-next preparation reuses awaiting-generation locally and cannot approve a take or assert external submission. See FLOW_PROMPT_INTEGRATION.md.
+
 ## P0.6.2 guided preparation
 
 No persistent schema/database migration: preparation uses the existing scene `awaiting-generation` enum with optimistic project revision, never an observed Google operation. Guided readiness comes from selected take review plus explicit scene ready state. Workspace responses reuse existing Flow usage/rate schemas with backwards-compatible empty defaults. Diagnostic contracts are extension-local, have only enum labels/roles/types and coarse metadata, stay transient and are never stored with productions/assets. No verified Google settings or operation/download IDs are invented.

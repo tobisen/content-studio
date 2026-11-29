@@ -1,5 +1,12 @@
 # Decisions
 
+## P0.6.3 — 2026-11-29
+
+- Verified approved PR #6 head 320858a and successful CI 46292817910; existing isolated native extension/import and Media Studio smokes passed again before expected-head owner-authorized merge 2614f56824d1ebbeb10eab5bee79a6c6d71d76b5. Created feature/p0.6.3-flow-prompt-integration. Owner confirms prompt discovery/v2 export; picker is unavailable live. Do not claim live picker success.
+- Use actual owner-observed main-frame light-DOM div/contenteditable=true/role=textbox/multiline shape and existing Swedish/English semantics. Normalized Prompt is not a literal-selector contract. Diagnose uniqueness separately because the owner report reached structure/control limits. Scope mutation narrowly; ambiguous, unknown, rich or over-limit cases fall back to copy.
+- Public Google/Flow/Google One/policy terms reviewed; account/country/in-product entitlement is not certified. Enable only explicit owner editing, with standard Range/beforeinput/input, protected expiring replacement and bounded immediate/post-update read-back. Explicit re-verification is read-only and never refills missing text. No generic bridge, framework internals, cookies/private APIs, submission, generation or spending. See current terms/evidence details in FLOW_PROMPT_INTEGRATION.md.
+- Combined prepare/insert reuses existing revision-safe local media state. Successful import may prepare another prompted scene without footage/selection, but never insert automatically or approve. Preserve clipboard/import, pairing, optional Flow-only hosts and all data. P0.6.3 live smoke is pending owner Chrome access; offline tests are separate. Create a new PR, no merge and no P0.7.
+
 ## P0.6.2.2 owner-assisted control discovery — 2026-11-29
 
 - Owner confirms access/injection/export now works; two nontruncated v1 reports found only videos (883 scanned/13 videos; 969/15). Treat this as owner evidence, not our inspection of their authenticated DOM. Production-control identity remains unknown.
