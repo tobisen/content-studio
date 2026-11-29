@@ -1,5 +1,9 @@
 # Integrations
 
+## P0.6.1 Chrome / Flow Companion
+
+The local extension integrates with Content Studio's existing private production/media stores through explicitly configured extension-Origin pairing and short-lived restricted credentials. The owner's normal Flow tab retains its own authentication. No session transfer, Google credentials, account balance request, private API, Google host permission, content script or generation initiation. Prompt preparation/copying and owner-selected local-file import are implemented; actual Flow input/settings/progress/media DOM capabilities remain unknown. No extra subscription or paid call. The P0.6 disabled Google API fallback is preserved. [Dated feasibility, permissions, security and manual verification](FLOW_COMPANION.md).
+
 ## ElevenLabs — P0.4 implemented
 
 The owner has an existing key; keep it exclusively in the ignored API environment. `packages/integrations/src/elevenlabs/provider.ts` implements official HTTP endpoints with Zod validation and sanitized output:

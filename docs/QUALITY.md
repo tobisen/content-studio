@@ -1,5 +1,11 @@
 # Quality and release gates
 
+## P0.6.1 targeted gates
+
+New critical suites cover configured exact extension Origin/Host, local-token pairing, disabled default, invalid IDs/messages/contracts, bounded pairing/session expiry/revocation, unchanged existing authorization, no access to general/paid routes, no secret leakage/provider calls, optimistic scene prompt updates, exact import snapshots, changed-version separation and duplicate rejection. Extension client tests pin the origin, reject redirects, omit ambient cookies, clear credentials/abort requests, validate file/scene boundaries and preserve safe manual fallbacks. Manifest tests guard minimum permissions and absence of content scripts/external messaging/Google hosts.
+
+Regular CI includes these mocked suites alongside existing critical safety tests, lint/types and all production builds, including the extension. `pnpm test:extension` is a focused opt-in Chromium test of the built unpacked extension with a temporary profile, isolated API and synthetic local PNG. It maps production port 3001 requests to isolated 5302 while preserving actual browser extension Origin; the owner's server and live Google service are never contacted. It checks side-panel registration and extension-page interaction, not the owner's physical toolbar UI. The existing Media Studio browser smoke checks regression after the deep-link change. Full visual/navigation/mobile regression remains manually available. Record results actually run in STATUS; authenticated Flow, native owner Chrome surface, real codecs and mobile remain manual.
+
 ## Permanent MVP strategy (P0.5 onward)
 
 Before delivery always run ESLint, strict TypeScript checking, production build and targeted tests for changed critical functionality. Favor working functionality, security, cost control and development speed. Never sacrifice critical safety/correctness for speed.

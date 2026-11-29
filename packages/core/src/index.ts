@@ -108,3 +108,5 @@ export * from './voice.js'
 export * from './content.js'
 
 export * from './media.js'
+
+export * from './companion.js'

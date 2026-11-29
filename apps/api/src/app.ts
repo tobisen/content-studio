@@ -23,6 +23,7 @@ import { registerContentRoutes } from './content/routes.js'
 import { MediaStore } from './media/store.js'
 import { MediaService } from './media/service.js'
 import { registerMediaRoutes } from './media/routes.js'
+import { registerCompanionRoutes } from './companion/routes.js'
 import { DisabledGoogleVideoProvider } from '@content-studio/integrations'
 import { OpenAIProvider } from '@content-studio/integrations'
 export function createApp(
@@ -219,6 +220,7 @@ export function createApp(
     flowRates: env.FLOW_PRICING_JSON,
   }))
   void app.register(async (scope) => registerMediaRoutes(scope, media))
+  void app.register(async (scope) => registerCompanionRoutes(scope, media))
   void app.register(async (scope) => registerContentRoutes(scope, content))
   void app.register(async (scope) => {
     await registerVoiceRoutes(scope, service, env)

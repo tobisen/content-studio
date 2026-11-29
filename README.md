@@ -1,6 +1,6 @@
 # Content Studio
 
-Private local production PWA. P0.6 adds **Media Studio** for assisted Flow prompts, private imports, scene review and assembly manifests. **Content Engine** provides a channel-scoped idea → structured package → editable versions → export → Voice Studio workflow. Extraordinary Earth is the initial channel. Overview metrics and sample productions remain explicitly fictional; saved packages, audio and usage records are separate real local data.
+Private local production PWA. P0.6 adds **Media Studio** for assisted Flow prompts, private imports, scene review and assembly manifests. P0.6.1 adds **Content Studio Companion**, a locally installed Chrome side panel for saved storyboards, prompt copying and private scene imports beside Flow. **Content Engine** provides a channel-scoped idea → structured package → editable versions → export → Voice Studio workflow. Extraordinary Earth is the initial channel. Overview metrics and sample productions remain explicitly fictional; saved packages, audio and usage records are separate real local data.
 
 ## Startup
 
@@ -8,7 +8,7 @@ Use Node **22.13+ (22.x recommended)** and pnpm **9.15.4**. `.nvmrc` selects Nod
 
 ```sh
 cd content-studio
-git switch feature/p0.6-media-studio
+git switch feature/p0.6.1-flow-companion
 pnpm install --frozen-lockfile
 pnpm dev
 ```
@@ -55,6 +55,16 @@ Economy/Settings show manually entered Flow activity/balance snapshots and dated
 **Direct API mode is unavailable and disabled** under P0.6's documented fallback: Gemini Veo previews retired October 22, 2026. The supported replacement/Cloud migration needs a separate reliable cost/operation implementation. `GOOGLE_API_KEY` may be configured server-side for future work but is unused and never verifies or enables generation. Keep `GOOGLE_VIDEO_ENABLE_GENERATION=false`; setting `true` deliberately fails startup. No new paid subscription is needed. [Dated feasibility, capabilities, pricing and sources](docs/GOOGLE_VIDEO.md).
 
 Do not repeat paid OpenAI or ElevenLabs smoke tests for P0.6.
+
+## Chrome Flow Companion — P0.6.1
+
+Build with `pnpm build`. In desktop Chrome 116+, open `chrome://extensions`, enable **Developer mode**, choose **Load unpacked**, and select **`apps/extension/dist`**. Pin and click **Content Studio Companion** to open the side panel. Add only `COMPANION_EXTENSION_ID=<the ID shown in Chrome/panel>` to the existing ignored `apps/api/.env`, then restart the existing API. Preserve all other configuration and data; do not change `LOCAL_ALLOWED_ORIGINS`. Backend is fixed to `http://127.0.0.1:3001`; Media Studio links use port 5173.
+
+Enter the existing **local access token** once and click **Pair local workspace**. The panel uses a separate, restricted 30-minute memory-only credential. Select production/version/scene, edit/save/copy prompts, open Flow normally in the same Chrome profile and paste manually. Owner controls model/settings/generation/credits there. Prompt insertion, live progress and automatic output detection are unverified and unavailable; clipboard/manual import remain functional. No Google session or credentials are collected.
+
+Download an existing Flow take normally, choose its local file in the panel and import into the explicitly shown scene/version. Existing size/storage/signature/duplicate checks apply; prompt snapshots and source are retained, and every new take awaits review. Open the corresponding scene in Media Studio, unlock separately, preview/select/review, then refresh panel progress. No automatic approval or generation. **Disconnect** clears panel credentials/private data and attempts server revocation; close/reload clears locally. No paid test is required.
+
+Permissions: `sidePanel`, `activeTab`, `clipboardWrite` and loopback host access only. No Google host access/content scripts/download monitoring/storage/cookies. Flow's observed public response blocks cross-origin framing with `X-Frame-Options: SAMEORIGIN`. Authenticated DOM and applicable account-specific automation permission remain unverified. [Full feasibility, security, installation and owner test instructions](docs/FLOW_COMPANION.md). Run the isolated local browser check after building with `pnpm test:extension`; it never tests the live Google service. P0.7 rendering remains outside this milestone.
 
 ## OpenAI setup and model selection
 
@@ -130,7 +140,7 @@ Run `pnpm build`, then `pnpm --filter @content-studio/api start` and `pnpm --fil
 
 ## Workspace structure
 
-`apps/web` is Vue/Vite/Pinia/Router/Tailwind/PWA; `apps/api` owns local authorization, providers and private filesystem stores; `apps/worker` remains inactive; `packages/core` holds shared schemas and content/export logic; `packages/integrations` holds the server-only ElevenLabs/OpenAI adapters and future-provider mocks.
+`apps/web` is Vue/Vite/Pinia/Router/Tailwind/PWA; `apps/extension` is the Vue/Vite Manifest V3 Chrome side panel; `apps/api` owns local authorization, providers and private filesystem stores; `apps/worker` remains inactive; `packages/core` holds shared schemas and content/export logic; `packages/integrations` holds the server-only ElevenLabs/OpenAI adapters and future-provider mocks.
 
 ## ElevenLabs local configuration
 

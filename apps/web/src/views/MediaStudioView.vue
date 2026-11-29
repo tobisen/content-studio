@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import {
   composeFlowPrompt,
@@ -120,11 +120,24 @@ function profile() {
 async function unlock() {
   if (await media.unlock(access.value)) {
     access.value = ''
-    profile()
     const id = String(route.query.production ?? '')
+    const linkedProduction = media.data?.productions.find((p) => p.id === id)
+    if (linkedProduction) {
+      workspace.setChannel(linkedProduction.channelId)
+      await nextTick()
+    }
+    profile()
     if (productions.value.some((p) => p.id === id)) {
       productionId.value = id
       await openProduction()
+      const linkedVersion = Number(route.query.version)
+      if (linkedProduction?.versions.some((v) => v.version === linkedVersion)) {
+        version.value = linkedVersion
+        await openVersion()
+      }
+      const linkedIndex =
+        media.project?.scenes.findIndex((s) => s.sceneId === route.query.scene) ?? -1
+      if (linkedIndex >= 0) sceneIndex.value = linkedIndex
     }
   }
 }
