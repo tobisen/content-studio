@@ -8,7 +8,7 @@ Use Node **22.13+ (22.x recommended)** and pnpm **9.15.4**. `.nvmrc` selects Nod
 
 ```sh
 cd content-studio
-git switch feature/p0.6.2-flow-interaction
+git switch feature/p0.6.3-flow-prompt-integration
 pnpm install --frozen-lockfile
 pnpm dev
 ```
@@ -56,11 +56,11 @@ Economy/Settings show manually entered Flow activity/balance snapshots and dated
 
 Do not repeat paid OpenAI or ElevenLabs smoke tests for P0.6.
 
-## Chrome Flow Companion — P0.6.2
+## Chrome Flow Companion — P0.6.3
 
 Build with `pnpm build`. In desktop Chrome 116+, open `chrome://extensions`, enable **Developer mode**, choose **Load unpacked**, and select **`apps/extension/dist`**. Pin and click **Content Studio Companion** to open the side panel. Add only `COMPANION_EXTENSION_ID=<the ID shown in Chrome/panel>` to the existing ignored `apps/api/.env`, then restart the existing API. Preserve all other configuration and data; do not change `LOCAL_ALLOWED_ORIGINS`. Backend is fixed to `http://127.0.0.1:3001`; Media Studio links use port 5173.
 
-Enter the existing **local access token** once and click **Pair local workspace**. The panel uses a separate, restricted 30-minute memory-only credential. Select production/version/scene, edit/save/copy prompts, open Flow normally in the same Chrome profile and paste manually. Owner controls model/settings/generation/credits there. Prompt insertion, live progress and automatic output detection are unverified and unavailable; clipboard/manual import remain functional. No Google session or credentials are collected.
+Enter the existing **local access token** once and click **Pair local workspace**. The panel uses a separate, restricted 30-minute memory-only credential. Select production/version/scene, edit/save/copy prompts, open Flow normally in the same Chrome profile and paste manually. Owner controls model/settings/generation/credits there. Explicit contenteditable prompt insertion is implemented with protected replacement and bounded read-back; the owner confirms visible insertion, while corrected verification still awaits owner checks. Live progress and automatic output detection remain unavailable; clipboard/manual import remain functional. No Google session or credentials are collected.
 
 Download an existing Flow take normally, choose its local file in the panel and import into the explicitly shown scene/version. Existing size/storage/signature/duplicate checks apply; prompt snapshots and source are retained, and every new take awaits review. Open the corresponding scene in Media Studio, unlock separately, preview/select/review, then refresh panel progress. No automatic approval or generation. **Disconnect** clears panel credentials/private data and attempts server revocation; close/reload clears locally. No paid test is required.
 
@@ -68,11 +68,15 @@ P0.6.2 adds **Copy & prepare scene**, a guided queue with remaining scenes/next 
 
 For owner-assisted inspection, open the authenticated Flow project, invoke the Companion toolbar icon there, expand **Inspect Flow interface safely**, and click **Inspect visible Flow controls**. Version 2 recognizes common Swedish/English labels, includes unknown interactive types and accessible open-shadow/same-origin-frame controls, prioritizes editors over video samples and reports unmatched/exclusion/limit counts. It exports only sanitized structure, never prompt/account values, HTML, URLs or credentials.
 
-Choose one of eight **Control category** options and click **Identify Flow control** to point at a visible control in Flow. A green outline shows the target; the identification click is blocked, including Generate/Download. Escape or **Cancel identification** cancels; focus loss/navigation or 30 seconds removes the temporary shield/listeners. Selection retains the shield for 500 ms to absorb trailing clicks. **Export selected control** saves sanitized structure and owner category, separate from semantic recognition. Reports clear on context/disconnect or after two minutes. Prompt insertion/settings/generation/monitoring remain disabled pending real editor and applicable-permission verification; clipboard and manual import work.
+P0.6.3 implements **Insert prompt into Flow** and combined **Prepare & insert scene** for exactly one visible editor matching the owner-discovered contenteditable structure. Recognition reuses the diagnostic's Swedish/English logic; normalized `Prompt` is not assumed to be the literal aria-label. Existing different text requires an explicit, expiring replacement confirmation. Multiline text is inserted with standard Range/input events, checked immediately and after blur/render updates. **Verify prompt after UI changes** performs read-only comparison and never reinserts missing text. The panel names the production/scene, result, verification and next manual action. No submission/Generate action occurs. After import, optional default-on local preparation advances to another eligible scene without auto-insertion or approval; turn it off to stay for another take.
 
-Permissions: `sidePanel`, `activeTab`, `clipboardWrite`, **`scripting` for one-shot diagnostics** and loopback host access. The **0.6.2.1** access fix retained in **0.6.2.2** corrects the native toolbar-to-panel activeTab grant by using normal `action.onClicked`; no `tabs` permission is added. **Grant Flow access** explicitly asks Chrome for optional `https://flow.google.com/*` access when a fresh toolbar grant is absent. Chrome requires the owner's Allow/Cancel choice. Saved Flow access persists until revoked; it is separate from local pairing's 30-minute expiry. No broad hosts, registered background content scripts, download monitoring, storage or cookies.
+Owner confirms authenticated access, DOM inspection, v2 export and prompt discovery. **The interactive picker remains unavailable in live Flow**; only offline/native fixtures passed. It is not required for insertion. The live report reached structure/control limits at 1,000 nodes; the prompt-only check independently refuses ambiguity/limits. [Terms review, exact editor/event contract, workflow boundaries and no-spend live smoke](docs/FLOW_PROMPT_INTEGRATION.md). Owner now confirms 1 eligible editor/0 other/2 candidates and visible insertion; corrected verification/persistence still needs the owner check; no fixture is claimed as live success.
 
-For **0.6.2.2**, rebuild, click **Reload** at `chrome://extensions`, close the old panel, activate the Flow project and click the Companion toolbar icon. Re-pair if needed, then check the tab/inspect. Use **Grant Flow access** only if needed, approving flow.google.com alone; **Revoke saved Flow access** removes that saved grant. No API/env/data changes or restart are needed for this fix. [Exact reload/picker instructions, privacy boundaries, future insertion investigation and capability matrix](docs/FLOW_COMPANION.md). `pnpm test:extension` uses offline fixtures and isolated backends, including the actual native toolbar/side-panel renderer. Owner confirmed live injection and two v1 exports (883/13 and 969/15 scanned elements/videos); real production-control recognition and picker compatibility remain owner checks. No spending or P0.7 rendering is introduced.
+Verification distinguishes exact matches, proven representation differences and actual content/format loss. It checks logical DOM structure plus rendered text; it never trusts textContent alone or broadly trims/collapses whitespace. Explicit BR insertion preserves lines when Flow removes whitespace styles. Expand **Sanitized prompt verification details** for counts/categories/structure only; explicit JSON export contains no prompt contents. Start with **Verify prompt after UI changes** on the text already inserted in Flow. No retry or generation occurs.
+
+Permissions: `sidePanel`, `activeTab`, `clipboardWrite`, **`scripting` for explicit diagnostics/insertion/read-back** and loopback host access. The **0.6.2.1** access fix retained in **0.6.3** corrects the native toolbar-to-panel activeTab grant by using normal `action.onClicked`; no `tabs` permission is added. **Grant Flow access** explicitly asks Chrome for optional `https://flow.google.com/*` access when a fresh toolbar grant is absent. Chrome requires the owner's Allow/Cancel choice. Saved Flow access persists until revoked; it is separate from local pairing's 30-minute expiry. No broad hosts, registered background content scripts, download monitoring, storage or cookies.
+
+For **0.6.3.1**, build/reload the existing extension, close the old panel and reopen through the toolbar on authenticated Flow. Keep directory/ID and existing grants; no env/API/data changes or restart. [Reload and read-only verification instructions](docs/FLOW_PROMPT_INTEGRATION.md#owner-reload-and-verification-of-the-already-inserted-prompt). `pnpm test:extension` uses offline fixtures/isolated backends, including actual native toolbar/side-panel insertion and protected replacement. No spending or P0.7 rendering.
 
 ## OpenAI setup and model selection
 
@@ -206,4 +210,4 @@ This is a single-user, single-API-process local tool. The token, exact Host/Orig
 
 See [AGENTS.md](AGENTS.md), [Product](docs/PRODUCT.md), [Architecture](docs/ARCHITECTURE.md), [Data model](docs/DATA_MODEL.md), [Roadmap](docs/BACKLOG.md), [Integrations](docs/INTEGRATIONS.md), [Decisions](docs/DECISIONS.md), [Costs](docs/COSTS.md), [Quality](docs/QUALITY.md) and [Status](docs/STATUS.md).
 
-Stop at P0.6. P0.7 FFmpeg rendering has not begun.
+Stop at P0.6.3. P0.7 FFmpeg rendering has not begun.

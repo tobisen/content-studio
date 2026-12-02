@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Content Studio Companion",
-  "version": "0.6.2.2",
+  "version": "0.6.3.1",
   "minimum_chrome_version": "116",
   "description": "Local storyboards, prompts and private scene imports beside Google Flow. Owner controls generation.",
   "permissions": ["sidePanel", "activeTab", "clipboardWrite", "scripting"],

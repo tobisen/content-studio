@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onUnmounted, ref } from 'vue'
+import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
 import {
   channels,
   companionSceneState,
@@ -12,8 +12,18 @@ import { CompanionClient, CompanionError } from './client'
 import { flowUrl, inspectFlowTab } from './flow'
 import FlowDiagnosticPanel from './FlowDiagnosticPanel.vue'
 import FlowAccess from './FlowAccess.vue'
+import { FlowPromptSession } from './flow-prompt-session'
+import { promptResultMessage, promptVerificationExportSchema } from './flow-prompt-contract'
+import type { FlowPromptResult } from './flow-prompt-contract'
+import { FlowAccessError, safeFlowError } from './flow-access'
+import { nextSceneAfterImport } from './scene-workflow'
 
 const client = new CompanionClient()
+const promptSession = new FlowPromptSession(),
+  promptResult = ref<FlowPromptResult | null>(null),
+  autoAdvance = ref(true)
+let promptExpiry: ReturnType<typeof setTimeout> | undefined
+let promptExpiryAt = 0
 const access = ref(''),
   connected = ref(false),
   busy = ref(false),
@@ -92,6 +102,7 @@ const mediaUrl = computed(() => {
   return `http://127.0.0.1:5173/studio/media?${query}`
 })
 function clear() {
+  resetFlowPrompt()
   client.clear()
   clearTimeout(expiryTimer)
   connected.value = false
@@ -118,7 +129,11 @@ async function run(action: () => Promise<void>) {
   } catch (cause) {
     if (cause instanceof CompanionError && cause.code === 'UNAUTHORIZED') clear()
     error.value =
-      cause instanceof Error ? cause.message : 'Operation failed. No automatic retry was made.'
+      cause instanceof FlowAccessError
+        ? `${safeFlowError(cause)} Text may have changed; inspect Flow before trying again. Clipboard fallback remains available.`
+        : cause instanceof Error
+          ? cause.message
+          : 'Operation failed. No automatic retry was made.'
   } finally {
     busy.value = false
   }
@@ -217,6 +232,101 @@ async function prepare() {
         'Prompt saved, prepared and copied. Paste in Flow, review settings/credits and start generation yourself.'
   })
 }
+function resetFlowPrompt() {
+  promptSession.cancel()
+  promptResult.value = null
+  clearTimeout(promptExpiry)
+  promptExpiryAt = 0
+}
+function showPromptResult(result: FlowPromptResult) {
+  promptResult.value = result
+  promptExpiryAt = Date.now() + (result.status === 'confirmation-required' ? 30000 : 120000)
+  clearTimeout(promptExpiry)
+  promptExpiry = setTimeout(
+    resetFlowPrompt,
+    result.status === 'confirmation-required' ? 30000 : 120000,
+  )
+}
+function exportPromptVerification() {
+  if (!connected.value || !promptResult.value?.verification.observations.length) return
+  if (Date.now() >= promptExpiryAt) {
+    resetFlowPrompt()
+    return
+  }
+  const report = promptVerificationExportSchema.safeParse({
+    version: 1,
+    verification: promptResult.value.verification,
+  })
+  if (!report.success) {
+    error.value = 'Verification diagnostic failed validation.'
+    return
+  }
+  const text = JSON.stringify(report.data, null, 2)
+  if (text.length > 32000) {
+    error.value = 'Verification diagnostic exceeded its size limit.'
+    return
+  }
+  const url = URL.createObjectURL(new Blob([text], { type: 'application/json' })),
+    anchor = document.createElement('a')
+  anchor.href = url
+  anchor.download = 'flow-prompt-verification.json'
+  anchor.click()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+async function checkPromptEditor() {
+  await run(async () => {
+    resetFlowPrompt()
+    showPromptResult(await promptSession.check())
+  })
+}
+async function insertPrompt(prepareFirst = false) {
+  if (!connected.value || !work.value || !videoPrompt.value.trim()) return
+  await run(async () => {
+    resetFlowPrompt()
+    if (prepareFirst) {
+      await persistPrompt()
+      if (!project.value) return
+      project.value = await client.prepare(origin(), project.value.revision)
+      await nextTick() // Flush revision/context invalidation before creating the new page operation.
+    }
+    showPromptResult(await promptSession.insert(videoPrompt.value))
+  })
+}
+async function verifyPrompt() {
+  if (!connected.value || !videoPrompt.value.trim()) return
+  await run(async () => {
+    resetFlowPrompt()
+    showPromptResult(await promptSession.verify(videoPrompt.value))
+  })
+}
+async function replacePrompt() {
+  if (!connected.value || promptResult.value?.status !== 'confirmation-required') return
+  await run(async () => {
+    clearTimeout(promptExpiry)
+    showPromptResult(await promptSession.confirmReplacement())
+  })
+}
+watch(
+  () => [
+    connected.value,
+    productionId.value,
+    version.value,
+    work.value?.sceneId,
+    project.value?.revision,
+    videoPrompt.value,
+  ],
+  resetFlowPrompt,
+)
+function flowTabChanged() {
+  resetFlowPrompt()
+}
+function flowTabUpdated(tabId: number, change: chrome.tabs.OnUpdatedInfo) {
+  if (tabId === promptSession.tabId && (change.status === 'loading' || change.url !== undefined))
+    resetFlowPrompt()
+}
+chrome.tabs.onActivated.addListener(flowTabChanged)
+chrome.tabs.onUpdated.addListener(flowTabUpdated)
+chrome.permissions.onRemoved.addListener(flowTabChanged)
 async function upload(event: Event) {
   const input = event.target as HTMLInputElement,
     file = input.files?.[0]
@@ -246,6 +356,24 @@ async function importFile(file: File) {
     lastSynced.value = new Date().toLocaleTimeString()
     drafts()
     notice.value = `Imported ${asset.originalFilename} into ${asset.sceneId}, version ${asset.productionVersion}. Awaiting review in Media Studio.`
+    const nextIndex = autoAdvance.value
+      ? nextSceneAfterImport(project.value, data.value.assets, target.sceneId)
+      : -1
+    if (nextIndex >= 0) {
+      const nextWork = project.value.scenes[nextIndex]!
+      try {
+        project.value = await client.prepare(
+          { ...target, sceneId: nextWork.sceneId },
+          project.value.revision,
+        )
+        selectScene(nextIndex)
+        notice.value += ` Prepared next scene ${nextIndex + 1} locally. Imported footage remains unapproved. Flow was not changed; use Prepare & insert scene explicitly when ready.`
+      } catch (cause) {
+        if (cause instanceof CompanionError && cause.code === 'UNAUTHORIZED') clear()
+        notice.value =
+          'Import succeeded and footage awaits review. Next-scene preparation could not complete; refresh before continuing. Do not repeat the import.'
+      }
+    }
   })
 }
 async function copy(value: string) {
@@ -281,6 +409,9 @@ window.addEventListener('focus', syncOnFocus)
 onUnmounted(() => {
   window.removeEventListener('pagehide', clear)
   window.removeEventListener('focus', syncOnFocus)
+  chrome.tabs.onActivated.removeListener(flowTabChanged)
+  chrome.tabs.onUpdated.removeListener(flowTabUpdated)
+  chrome.permissions.onRemoved.removeListener(flowTabChanged)
   clear()
 })
 </script>
@@ -398,7 +529,11 @@ onUnmounted(() => {
             </p>
             <p>
               <strong>Next action:</strong>
-              {{ guide?.action }}
+              {{
+                promptResult?.persistedMatch
+                  ? 'Review the inserted prompt and Flow settings/credits. Generate only through Flow when ready.'
+                  : guide?.action
+              }}
             </p>
             <p>
               Requested clip: {{ work.prompt.aspectRatio }} · {{ work.prompt.durationSeconds }}s.
@@ -550,24 +685,123 @@ onUnmounted(() => {
             </a>
             <button class="secondary" @click="checkFlow">Check active Flow tab</button>
             <p role="status">{{ flowStatus }}</p>
-            <p class="muted">
-              Prompt insertion is unavailable for the unverified interface. Copy and paste manually.
-              Review model, duration, output count and credits in Flow before starting generation.
-            </p>
-            <button
-              class="secondary"
-              disabled
-              title="Requires reliable authenticated editor behavior and applicable permission"
-            >
-              Insert prompt into Flow · unavailable
-            </button>
+            <section aria-label="Flow prompt insertion">
+              <p>
+                <strong>Selected production:</strong>
+                {{ content.concept.workingTitle }} · version {{ version }} · Scene
+                {{ sceneIndex + 1 }}: {{ scene.title }}
+              </p>
+              <button class="secondary" :disabled="!videoPrompt.trim()" @click="insertPrompt()">
+                Insert prompt into Flow
+              </button>
+              <button
+                :disabled="!!work.selectedAssetId || !videoPrompt.trim()"
+                @click="insertPrompt(true)"
+              >
+                Prepare &amp; insert scene
+              </button>
+              <button class="secondary" @click="checkPromptEditor">Check prompt editor</button>
+              <button class="secondary" :disabled="!videoPrompt.trim()" @click="verifyPrompt">
+                Verify prompt after UI changes
+              </button>
+              <p role="status">
+                Insertion:
+                {{
+                  promptResult ? promptResultMessage(promptResult) : 'Not attempted for this scene.'
+                }}
+              </p>
+              <p v-if="promptResult">
+                Editor check: {{ promptResult.eligibleEditors }} eligible visible editors,
+                {{ promptResult.otherEditors }} other possible editors;
+                {{ promptResult.candidates }} candidates (limit 128).
+              </p>
+              <p>
+                Verification:
+                {{
+                  promptResult?.persistedMatch
+                    ? promptResult.verification.outcome === 'exact'
+                      ? 'Exact logical and rendered text matched through the delayed UI checks (1 second).'
+                      : 'Same text and intentional line breaks verified with harmless representation differences (1 second).'
+                    : 'Not verified.'
+                }}
+                This is a bounded DOM check; review the actual text in Flow.
+              </p>
+              <details
+                v-if="promptResult?.verification.observations.length"
+                aria-label="Prompt verification diagnostics"
+              >
+                <summary>Sanitized prompt verification details</summary>
+                <p>
+                  Result: {{ promptResult.verification.outcome }}. Counts use UTF-16 characters and
+                  logical lines; no prompt text is included.
+                </p>
+                <p>
+                  Expected: {{ promptResult.verification.expected?.characters }} characters ·
+                  {{ promptResult.verification.expected?.lines }} lines.
+                </p>
+                <ul>
+                  <li v-for="item in promptResult.verification.observations" :key="item.phase">
+                    {{ item.phase }} · {{ item.match }} ·
+                    {{ item.categories.join(', ') || 'no differences' }}. DOM text
+                    {{ item.textContent?.characters ?? 'unavailable' }} chars /
+                    {{ item.textContent?.lines ?? '?' }} lines; rendered
+                    {{ item.innerText?.characters ?? 'unavailable' }} /
+                    {{ item.innerText?.lines ?? '?' }}; logical
+                    {{ item.logicalText?.characters ?? 'unavailable' }} /
+                    {{ item.logicalText?.lines ?? '?' }}.
+                    <span v-if="item.structure">
+                      Structure: {{ item.structure.elements }} elements,
+                      {{ item.structure.textNodes }} text nodes, {{ item.structure.breaks }} BRs,
+                      {{ item.structure.paragraphs }} paragraphs; editor replaced
+                      {{ item.structure.nodeReplaced }}.
+                    </span>
+                  </li>
+                </ul>
+                <button class="secondary" @click="exportPromptVerification">
+                  Export sanitized verification diagnostic
+                </button>
+                <p>
+                  No text, HTML, labels, IDs, URLs, credentials or character fragments are exported.
+                  Failed verification never retries insertion.
+                </p>
+              </details>
+              <div v-if="promptResult?.status === 'confirmation-required'" role="alert">
+                <p>
+                  Existing Flow text will be replaced with this scene's video prompt. Confirmation
+                  expires in 30 seconds; changed content or editor identity cancels replacement.
+                </p>
+                <button @click="replacePrompt">Replace existing Flow prompt</button>
+                <button class="secondary" @click="resetFlowPrompt">Keep existing prompt</button>
+              </div>
+              <p>
+                <strong>Next manual action:</strong>
+                {{
+                  promptResult?.persistedMatch
+                    ? 'Review the inserted prompt and model/settings/credits in Flow. Generation remains your separate action.'
+                    : 'Check the visible editor, or use Copy video prompt and paste manually.'
+                }}
+              </p>
+              <p class="muted">
+                Insertion never submits or clicks Generate. The owner confirms visible insertion;
+                this verification fix awaits live confirmation. Model selection, monitoring and
+                automatic downloads remain unavailable.
+              </p>
+            </section>
             <FlowDiagnosticPanel
-              :enabled="connected"
+              :enabled="connected && !busy"
               :scope-key="`${project.productionId}:${project.productionVersion}:${work.sceneId}:${project.revision}`"
             />
           </section>
           <section class="card">
             <h2>Bring footage into this scene</h2>
+            <label>
+              <input v-model="autoAdvance" type="checkbox" />
+              Prepare next unfinished scene locally after import
+            </label>
+            <p class="muted">
+              Skips scenes with existing footage or selections. No automatic insertion or approval.
+              Turn off to stay on this scene for another take.
+            </p>
             <p>
               Download the selected take in Flow, then choose that local file here. Import target:
               scene {{ sceneIndex + 1 }}, version {{ version }}.

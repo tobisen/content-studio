@@ -1,3 +1,4 @@
+import type { FlowPromptRequest, FlowPromptResult, PromptObservation } from './flow-prompt-contract'
 import type {
   ControlEvidence,
   FlowDiagnostic,
@@ -6,10 +7,11 @@ import type {
 } from './flow-diagnostic'
 
 // Chrome serializes this function. All runtime helpers intentionally live inside it.
-// Fixed scan/pick/cancel operations only: no caller selectors, scripts, URLs or production data.
+// Fixed diagnostic/picker/prompt operations only: no caller selectors, scripts or URLs.
+// Only explicit prompt-insert/verify operations receive the selected text; never credentials.
 export async function runFlowPageTask(
-  request: FlowPageRequest,
-): Promise<FlowDiagnostic | FlowPickerResult | { cancelled: true } | null> {
+  request: FlowPageRequest | FlowPromptRequest,
+): Promise<FlowDiagnostic | FlowPickerResult | FlowPromptResult | { cancelled: true } | null> {
   const categories = [
     'prompt',
     'model',
@@ -20,15 +22,49 @@ export async function runFlowPageTask(
     'download',
     'visible-video',
   ]
-  if (!request || !['scan', 'pick', 'cancel'].includes(request.action)) return null
+  if (
+    !request ||
+    ![
+      'scan',
+      'pick',
+      'cancel',
+      'prompt-check',
+      'prompt-insert',
+      'prompt-verify',
+      'prompt-cancel',
+    ].includes(request.action)
+  )
+    return null
   const keys =
-    request.action === 'scan'
+    request.action === 'scan' || request.action === 'prompt-check'
       ? ['action']
-      : request.action === 'pick'
-        ? ['action', 'nonce', 'category']
-        : ['action', 'nonce']
+      : request.action === 'prompt-insert'
+        ? ['action', 'nonce', 'text', 'replace', 'deadline']
+        : request.action === 'prompt-verify'
+          ? ['action', 'nonce', 'text', 'deadline']
+          : request.action === 'pick'
+            ? ['action', 'nonce', 'category']
+            : ['action', 'nonce']
   if (Object.keys(request).some((key) => !keys.includes(key))) return null
-  if (request.action !== 'scan' && !/^[a-f0-9]{32}$/.test(request.nonce)) return null
+  if (
+    request.action !== 'scan' &&
+    request.action !== 'prompt-check' &&
+    (typeof request.nonce !== 'string' || !/^[a-f0-9]{32}$/.test(request.nonce))
+  )
+    return null
+  if (
+    (request.action === 'prompt-insert' || request.action === 'prompt-verify') &&
+    (typeof request.text !== 'string' ||
+      !request.text.trim() ||
+      request.text.length > 24000 ||
+      Array.from(request.text).some((char) => {
+        const code = char.charCodeAt(0)
+        return code === 127 || (code < 32 && ![9, 10, 13].includes(code))
+      }) ||
+      (request.action === 'prompt-insert' && typeof request.replace !== 'boolean') ||
+      !Number.isFinite(request.deadline))
+  )
+    return null
   if (request.action === 'pick' && !categories.includes(request.category)) return null
   function allowed(doc: Document) {
     try {
@@ -59,6 +95,16 @@ export async function runFlowPageTask(
   const memory = globalThis as typeof globalThis & {
     __contentStudioControlPicker?: { nonce: string; cancel: () => void; shield: HTMLElement }
     __contentStudioCancelledPickers?: string[]
+    __contentStudioPrompt?: {
+      nonce: string
+      element: HTMLElement
+      original: string
+      originalTextContent: string
+      intended: string
+      url: string
+      expires: number
+    }
+    __contentStudioCancelledPrompts?: string[]
   }
   if (request.action === 'cancel') {
     memory.__contentStudioCancelledPickers = [
@@ -72,6 +118,19 @@ export async function runFlowPageTask(
     }, 30000)
     if (memory.__contentStudioControlPicker?.nonce === nonce)
       memory.__contentStudioControlPicker.cancel()
+    return { cancelled: true }
+  }
+  if (request.action === 'prompt-cancel') {
+    const nonce = request.nonce
+    memory.__contentStudioCancelledPrompts = [
+      ...(memory.__contentStudioCancelledPrompts ?? []).slice(-3),
+      nonce,
+    ]
+    if (memory.__contentStudioPrompt?.nonce === nonce) delete memory.__contentStudioPrompt
+    setTimeout(() => {
+      memory.__contentStudioCancelledPrompts =
+        memory.__contentStudioCancelledPrompts?.filter((item) => item !== nonce) ?? []
+    }, 5000)
     return { cancelled: true }
   }
   const selector =
@@ -385,6 +444,711 @@ export async function runFlowPageTask(
       return doc && allowed(doc) && doc.defaultView!.location.origin === origin ? doc : null
     } catch {
       return null
+    }
+  }
+  if (
+    request.action === 'prompt-check' ||
+    request.action === 'prompt-insert' ||
+    request.action === 'prompt-verify'
+  ) {
+    const result: FlowPromptResult = {
+      version: 2,
+      origin,
+      status: 'not-found',
+      candidates: 0,
+      eligibleEditors: 0,
+      otherEditors: 0,
+      existingContent: false,
+      immediateMatch: false,
+      persistedMatch: false,
+      submissionPerformed: false,
+      verification: { outcome: 'not-checked', expected: null, observations: [] },
+    }
+    let uniqueEditor: HTMLElement | null = null
+    function locate() {
+      uniqueEditor = null
+      // Independent of the generic diagnostic's structural walk and 40-control result cap.
+      // Only the owner-observed main-frame/light-DOM editing host is supported for mutation.
+      const nodes = document.querySelectorAll('[contenteditable],[role="textbox"],textarea')
+      result.candidates = Math.min(129, nodes.length)
+      result.eligibleEditors = 0
+      result.otherEditors = 0
+      if (nodes.length > 128) {
+        result.status = 'scan-limit'
+        return null
+      }
+      const eligible: HTMLElement[] = []
+      for (const node of nodes) {
+        const el = node as HTMLElement
+        if (sensitive(el) || visibility(el) !== 'visible') continue
+        if (!el.isContentEditable && !el.matches('textarea,input[type="text"],[role="textbox"]'))
+          continue
+        // Descendants inheriting editability are not independent editing hosts.
+        if (el.isContentEditable && (parent(el) as HTMLElement | null)?.isContentEditable) continue
+        const info = evidence(el, 0, 0)
+        if (el.matches('input,textarea') && info.kind !== 'prompt' && info.hasAccessibleLabel)
+          continue
+        if (
+          info.kind === 'prompt' &&
+          info.role === 'textbox' &&
+          info.tag === 'div' &&
+          info.controlType === 'contenteditable' &&
+          info.contentEditable === 'true' &&
+          info.enabled &&
+          info.editable &&
+          !el.closest('[aria-disabled="true"],[aria-readonly="true"]') &&
+          info.ariaMultiline === true &&
+          info.labelSource === 'aria-label' &&
+          info.shadowDepth === 0 &&
+          info.frameDepth === 0
+        )
+          eligible.push(el)
+        else result.otherEditors++
+      }
+      result.eligibleEditors = eligible.length
+      if (eligible.length > 1 || (eligible.length && result.otherEditors)) {
+        result.status = 'ambiguous'
+        return null
+      }
+      if (!eligible.length) {
+        result.status = result.otherEditors ? 'unsupported-editor' : 'not-found'
+        return null
+      }
+      const el = eligible[0]!
+      uniqueEditor = el
+      // Do not delete attachments, embedded controls or non-editable islands, even after consent.
+      if (
+        el.querySelector(
+          'input,textarea,button,img,video,iframe,script,style,svg,[contenteditable="false"]',
+        ) ||
+        el.querySelectorAll('*').length > 512 ||
+        (el.textContent?.length ?? 0) > 24000
+      ) {
+        result.status = 'unsupported-editor'
+        return null
+      }
+      return el
+    }
+    const requestedText = 'text' in request ? request.text : ''
+    // All text stays inside this isolated function. Only counts, closed categories and DOM shape leave it.
+    function counts(text: string) {
+      const sample = text.slice(0, 65536),
+        normalized = sample.replace(/\r\n?/g, '\n')
+      return {
+        characters: sample.length,
+        lines: sample.length ? normalized.split('\n').length : 0,
+        nonBreakingSpaces: sample.split('\u00a0').length - 1,
+        invisibleCharacters: Array.from(sample).filter((char) =>
+          ['\u200b', '\u200c', '\u200d', '\ufeff', '\u2060', '\u00ad'].includes(char),
+        ).length,
+      }
+    }
+    const canonical = (text: string) =>
+      text
+        .replace(/\r\n?/g, '\n')
+        .replace(/\u00a0/g, ' ')
+        .normalize('NFC')
+    type Token = { text: string } | { min: number; max: number }
+    function assess(target: HTMLElement, phase: PromptObservation['phase']): PromptObservation {
+      const raw = target.textContent ?? '',
+        rendered = target.innerText
+      const rootStyle = getComputedStyle(target)
+      const knownWhiteSpace = ['normal', 'nowrap', 'pre', 'pre-wrap', 'pre-line', 'break-spaces']
+      const structure: NonNullable<PromptObservation['structure']> = {
+        elements: 0,
+        textNodes: 0,
+        breaks: 0,
+        paragraphs: 0,
+        blocks: 0,
+        spans: 0,
+        emptyBlocks: 0,
+        hiddenTextNodes: 0,
+        nonEditableIslands: 0,
+        unsupportedNodes: 0,
+        preservingWhitespaceNodes: 0,
+        rootWhiteSpace: knownWhiteSpace.includes(rootStyle.whiteSpace)
+          ? (rootStyle.whiteSpace as NonNullable<PromptObservation['structure']>['rootWhiteSpace'])
+          : 'other',
+        nodeReplaced: target !== editor,
+        focused: document.activeElement === target,
+        limitReached: raw.length > 65536 || rendered.length > 65536,
+      }
+      if (structure.limitReached)
+        return {
+          phase,
+          match: 'unavailable',
+          categories: ['comparison-limit'],
+          textContent: counts(raw),
+          innerText: counts(rendered),
+          logicalText: null,
+          structure,
+        }
+      type Fragment = {
+        text: string
+        tokens: Token[]
+        block: boolean
+        paragraph: boolean
+        rawLength: number
+        breaks: number
+      }
+      const empty = (): Fragment => ({
+        text: '',
+        tokens: [],
+        block: false,
+        paragraph: false,
+        rawLength: 0,
+        breaks: 0,
+      })
+      const merge = (tokens: Token[]) => {
+        const merged: Token[] = []
+        for (const token of tokens) {
+          const last = merged.at(-1)
+          if ('text' in token) {
+            if (!token.text) continue
+            if (last && 'text' in last) last.text += token.text
+            else merged.push({ ...token })
+          } else if (last && !('text' in last)) {
+            last.min += token.min
+            last.max += token.max
+          } else merged.push({ ...token })
+        }
+        return merged
+      }
+      let visited = 0
+      function walk(node: Node, depth: number, hidden = false): Fragment {
+        if (++visited > 1536 || depth > 32) {
+          structure.limitReached = true
+          return empty()
+        }
+        if (node.nodeType === Node.TEXT_NODE) {
+          structure.textNodes++
+          const text = (node.textContent ?? '').replace(/\r\n?/g, '\n')
+          if (hidden) {
+            if (text.length) structure.hiddenTextNodes++
+            return empty()
+          }
+          return {
+            text,
+            tokens: [{ text }],
+            block: false,
+            paragraph: false,
+            rawLength: text.length,
+            breaks: 0,
+          }
+        }
+        if (node.nodeType !== Node.ELEMENT_NODE) return empty()
+        const element = node as HTMLElement,
+          tag = element.localName,
+          style = getComputedStyle(element)
+        structure.elements++
+        if (structure.elements > 513 || structure.textNodes > 1024) {
+          structure.limitReached = true
+          return empty()
+        }
+        const block = style.display === 'block' && ['div', 'p', 'span'].includes(tag)
+        const paragraph = block && tag === 'p'
+        if (block) structure.blocks++
+        if (tag === 'p') structure.paragraphs++
+        if (tag === 'span') structure.spans++
+        if (element !== target && element.getAttribute('contenteditable') === 'false') {
+          structure.nonEditableIslands++
+          structure.unsupportedNodes++
+        }
+        if (['pre', 'pre-wrap', 'break-spaces'].includes(style.whiteSpace))
+          structure.preservingWhitespaceNodes++
+        if (
+          ![
+            'div',
+            'p',
+            'span',
+            'br',
+            'strong',
+            'em',
+            'b',
+            'i',
+            'u',
+            's',
+            'mark',
+            'code',
+            'a',
+          ].includes(tag) ||
+          !['block', 'inline', 'contents', 'none'].includes(style.display) ||
+          !knownWhiteSpace.includes(style.whiteSpace)
+        )
+          structure.unsupportedNodes++
+        hidden =
+          hidden ||
+          element.hidden ||
+          style.display === 'none' ||
+          style.visibility !== 'visible' ||
+          style.contentVisibility === 'hidden' ||
+          Number(style.opacity) === 0 ||
+          element.getAttribute('aria-hidden') === 'true'
+        if (tag === 'br') {
+          structure.breaks++
+          return hidden
+            ? empty()
+            : {
+                text: '\n',
+                tokens: [{ text: '\n' }],
+                block: false,
+                paragraph: false,
+                rawLength: 0,
+                breaks: 1,
+              }
+        }
+        const children: Fragment[] = []
+        for (const child of element.childNodes) {
+          if (visited >= 1536) {
+            structure.limitReached = true
+            break
+          }
+          children.push(walk(child, depth + 1, hidden))
+        }
+        const rawLength = children.reduce((sum, item) => sum + item.rawLength, 0),
+          breaks = children.reduce((sum, item) => sum + item.breaks, 0)
+        if (hidden) return empty()
+        // A sole BR in an otherwise empty paragraph is an editing placeholder. The paragraph
+        // itself still occupies its exact position in the sequence, including trailing blank lines.
+        if (block && rawLength === 0 && breaks === 1) {
+          structure.emptyBlocks++
+          return { text: '', tokens: [{ min: 0, max: 1 }], block, paragraph, rawLength, breaks }
+        }
+        let groups: Fragment[] = []
+        if (children.some((item) => item.block)) {
+          let inline: Fragment[] = []
+          const flush = () => {
+            const text = inline.map((item) => item.text).join(''),
+              tokens = inline.flatMap((item) => item.tokens)
+            if (text || tokens.some((token) => !('text' in token))) {
+              // Ignore HTML layout indentation only when CSS collapses it and no explicit BR exists.
+              if (!(
+                ['normal', 'nowrap'].includes(style.whiteSpace) &&
+                /^[ \t\n]*$/.test(text) &&
+                inline.every((item) => !item.breaks)
+              ))
+                groups.push({
+                  text,
+                  tokens,
+                  block: false,
+                  paragraph: false,
+                  rawLength: 0,
+                  breaks: 0,
+                })
+            }
+            inline = []
+          }
+          for (const item of children) {
+            if (item.block) {
+              flush()
+              groups.push(item)
+            } else inline.push(item)
+          }
+          flush()
+        } else
+          groups = [
+            {
+              ...empty(),
+              text: children.map((item) => item.text).join(''),
+              tokens: children.flatMap((item) => item.tokens),
+            },
+          ]
+        if (block && !groups.some((item) => item.text)) structure.emptyBlocks++
+        const tokens: Token[] = []
+        groups.forEach((item, index) => {
+          if (index)
+            tokens.push({ min: 1, max: groups[index - 1]!.paragraph || item.paragraph ? 2 : 1 })
+          tokens.push(...item.tokens)
+        })
+        return {
+          text: groups.map((item) => item.text).join('\n'),
+          tokens: merge(tokens),
+          block,
+          paragraph,
+          rawLength,
+          breaks,
+        }
+      }
+      const logical = walk(target, 0)
+      if (logical.text.length > 65536) structure.limitReached = true
+      // Match only the rendered breaks allowed by the actual paragraph boundaries, not arbitrary
+      // whitespace folding. Bound the state machine; do not use an ambiguous backtracking regex.
+      function renderedAgrees() {
+        const actual = canonical(rendered),
+          tokens = merge(logical.tokens)
+        let positions = new Set([0]),
+          work = 0
+        for (const token of tokens) {
+          const next = new Set<number>()
+          for (const position of positions) {
+            if ('text' in token) {
+              const literal = canonical(token.text)
+              work += literal.length + 1
+              if (actual.startsWith(literal, position)) next.add(position + literal.length)
+            } else {
+              let end = position
+              for (let length = 0; length <= token.max; length++) {
+                work++
+                if (length >= token.min) next.add(end)
+                if (length === token.max || actual[end] !== '\n') break
+                end++
+              }
+            }
+            if (work > 200000) {
+              structure.limitReached = true
+              return false
+            }
+          }
+          positions = next
+          if (!positions.size) return false
+        }
+        return positions.has(actual.length)
+      }
+      const categories: PromptObservation['categories'] = []
+      const add = (category: PromptObservation['categories'][number]) => {
+        if (!categories.includes(category)) categories.push(category)
+      }
+      let match: PromptObservation['match'] = 'mismatch'
+      if (structure.hiddenTextNodes) add('hidden-content')
+      if (structure.unsupportedNodes) add('unsupported-structure')
+      if (structure.limitReached) add('comparison-limit')
+      if (
+        !categories.length &&
+        canonical(logical.text) === canonical(intended) &&
+        renderedAgrees()
+      ) {
+        match =
+          logical.text === intended && rendered === intended && requestedText === intended
+            ? 'exact'
+            : 'representation-equivalent'
+        if (raw !== logical.text) add('dom-line-break-serialization')
+        if (
+          canonical(rendered) !== canonical(logical.text) &&
+          canonical(rendered).replace(/\n/g, '') === canonical(logical.text).replace(/\n/g, '') &&
+          structure.paragraphs
+        )
+          add('paragraph-boundaries')
+        if (
+          [logical.text, rendered, intended].some((value) => value.includes('\u00a0')) &&
+          (logical.text !== intended || rendered !== intended)
+        )
+          add('non-breaking-spaces')
+        if (
+          (logical.text !== intended || rendered !== intended) &&
+          [logical.text, rendered, intended].some((value) => value.normalize('NFC') !== value)
+        )
+          add('unicode-canonical')
+        if (requestedText !== intended || rendered.includes('\r')) add('line-endings')
+      } else {
+        if (structure.limitReached) add('comparison-limit')
+        if (categories.length) match = 'unavailable'
+        else {
+          const logicalValue = canonical(logical.text),
+            wanted = canonical(intended),
+            actual = logicalValue !== wanted ? logicalValue : canonical(rendered)
+          // This folded view classifies a failure only; it can never qualify a match.
+          const content = (value: string) => value.replace(/[ \t\n]/g, '')
+          const a = content(actual),
+            e = content(wanted)
+          if (a === e) {
+            if (actual.replace(/[ \t]/g, '') !== wanted.replace(/[ \t]/g, ''))
+              add('line-break-change')
+            else add('horizontal-whitespace-change')
+          } else {
+            const subsequence = (short: string, long: string) => {
+              let index = 0
+              for (let offset = 0; offset < long.length; offset++)
+                if (long[offset] === short[index]) index++
+              return index === short.length
+            }
+            add(
+              a.length < e.length && subsequence(a, e)
+                ? 'content-loss'
+                : a.length > e.length && subsequence(e, a)
+                  ? 'content-added'
+                  : 'content-changed',
+            )
+          }
+          if (logicalValue === wanted) add('rendered-formatting-change')
+          if (counts(logical.text).invisibleCharacters !== counts(intended).invisibleCharacters)
+            add('invisible-character-change')
+        }
+      }
+      return {
+        phase,
+        match,
+        categories,
+        textContent: counts(raw),
+        innerText: counts(rendered),
+        logicalText: counts(logical.text),
+        structure,
+      }
+    }
+    function record(observation: PromptObservation) {
+      const verification = result.verification
+      verification.expected = counts(requestedText)
+      verification.observations.push(observation)
+      verification.outcome =
+        observation.match === 'mismatch' || observation.match === 'unavailable'
+          ? observation.match
+          : verification.observations.some((item) => item.match === 'representation-equivalent')
+            ? 'representation-equivalent'
+            : 'exact'
+    }
+    const accepted = (observation: PromptObservation) =>
+      observation.match === 'exact' || observation.match === 'representation-equivalent'
+    const read = (el: HTMLElement) => el.innerText.replace(/\r\n?/g, '\n')
+    if (memory.__contentStudioControlPicker) {
+      result.status = 'picker-active'
+      return result
+    }
+    const editor = locate()
+    if (!editor) return result
+    const original = read(editor),
+      originalTextContent = editor.textContent ?? ''
+    if (original.length > 65536) {
+      result.status = 'unsupported-editor'
+      return result
+    }
+    result.existingContent = original.length > 0 || (editor.textContent?.length ?? 0) > 0
+    if (request.action === 'prompt-check') {
+      result.status = 'ready'
+      return result
+    }
+    const { nonce, deadline } = request
+    const verifying = request.action === 'prompt-verify',
+      replace = request.action === 'prompt-insert' && request.replace
+    if (Date.now() >= deadline || deadline > Date.now() + 4000) {
+      result.status = 'expired'
+      return result
+    }
+    const intended = request.text.replace(/\r\n?/g, '\n'),
+      url = location.href
+    const release = () => {
+      if (memory.__contentStudioPrompt?.nonce === nonce) delete memory.__contentStudioPrompt
+    }
+    if (memory.__contentStudioCancelledPrompts?.includes(nonce)) {
+      result.status = 'cancelled'
+      return result
+    }
+    const initialAssessment = assess(editor, 'immediate')
+    const alreadyPresent = accepted(initialAssessment)
+    // Explicit BRs must fit the existing 512-descendant edit budget before any editing event.
+    if (!verifying && !alreadyPresent && intended.split('\n').length > 512) {
+      record({
+        phase: 'immediate',
+        match: 'unavailable',
+        categories: ['comparison-limit'],
+        textContent: null,
+        innerText: null,
+        logicalText: null,
+        structure: null,
+      })
+      result.status = 'unsupported-editor'
+      release()
+      return result
+    }
+    const pending = memory.__contentStudioPrompt
+    if (verifying) {
+      memory.__contentStudioPrompt = {
+        nonce,
+        element: editor,
+        original,
+        originalTextContent,
+        intended,
+        url,
+        expires: Date.now() + 4000,
+      }
+    } else if (replace) {
+      if (!pending || pending.nonce !== nonce || Date.now() >= pending.expires) {
+        result.status = 'expired'
+        release()
+        return result
+      }
+      if (
+        pending.element !== editor ||
+        pending.url !== url ||
+        pending.intended !== intended ||
+        pending.original !== original ||
+        pending.originalTextContent !== originalTextContent
+      ) {
+        result.status = 'editor-changed'
+        release()
+        return result
+      }
+    } else {
+      memory.__contentStudioPrompt = {
+        nonce,
+        element: editor,
+        original,
+        originalTextContent,
+        intended,
+        url,
+        expires: Date.now() + 30000,
+      }
+      // Timer captures only the nonce; prompt contents remain page-local and are never returned.
+      setTimeout(() => {
+        if (
+          memory.__contentStudioPrompt?.nonce === nonce &&
+          Date.now() >= memory.__contentStudioPrompt.expires
+        )
+          delete memory.__contentStudioPrompt
+      }, 30000)
+      if (result.existingContent && !alreadyPresent) {
+        result.status = 'confirmation-required'
+        return result
+      }
+    }
+    // Once consent is accepted, the short edit/verification deadline replaces the consent window.
+    if (memory.__contentStudioPrompt?.nonce === nonce)
+      memory.__contentStudioPrompt.expires = Date.now() + 4000
+    setTimeout(() => {
+      if (memory.__contentStudioPrompt?.nonce === nonce) delete memory.__contentStudioPrompt
+    }, 4000)
+    function current() {
+      return (
+        Date.now() < deadline &&
+        allowed(document) &&
+        location.href === url &&
+        memory.__contentStudioPrompt?.nonce === nonce &&
+        !memory.__contentStudioCancelledPrompts?.includes(nonce)
+      )
+    }
+    function matches(phase: PromptObservation['phase']) {
+      if (!current()) {
+        record({
+          phase,
+          match: 'unavailable',
+          categories: ['context-changed'],
+          textContent: null,
+          innerText: null,
+          logicalText: null,
+          structure: null,
+        })
+        result.status = 'cancelled'
+        return false
+      }
+      const target = locate()
+      let observation: PromptObservation
+      if (!target) {
+        observation = uniqueEditor
+          ? assess(uniqueEditor, phase)
+          : {
+              phase,
+              match: 'unavailable',
+              categories: [],
+              textContent: null,
+              innerText: null,
+              logicalText: null,
+              structure: null,
+            }
+        observation.match = 'unavailable'
+        if (!observation.categories.includes('editor-unavailable'))
+          observation.categories.push('editor-unavailable')
+      } else observation = assess(target, phase)
+      record(observation)
+      if (!accepted(observation)) {
+        result.status = 'verification-failed'
+        return false
+      }
+      return true
+    }
+    try {
+      if (!verifying && !alreadyPresent) {
+        editor.focus({ preventScroll: true })
+        if (
+          !current() ||
+          document.activeElement !== editor ||
+          locate() !== editor ||
+          read(editor) !== original ||
+          (editor.textContent ?? '') !== originalTextContent
+        ) {
+          result.status = 'editor-changed'
+          return result
+        }
+        const accepted = editor.dispatchEvent(
+          new InputEvent('beforeinput', {
+            inputType: 'insertText',
+            data: intended,
+            bubbles: true,
+            composed: true,
+            cancelable: true,
+          }),
+        )
+        if (!accepted) {
+          result.status = 'input-rejected'
+          return result
+        }
+        // A beforeinput handler may re-render, change the text or navigate. Revalidate before writing.
+        if (
+          !current() ||
+          locate() !== editor ||
+          read(editor) !== original ||
+          (editor.textContent ?? '') !== originalTextContent ||
+          document.activeElement !== editor
+        ) {
+          result.status = 'editor-changed'
+          return result
+        }
+        const range = document.createRange(),
+          span = document.createElement('span')
+        // A text node avoids HTML interpretation; pre-wrap preserves spaces, blank/trailing lines.
+        span.style.whiteSpace = 'pre-wrap'
+        intended.split('\n').forEach((line, index) => {
+          if (index) span.append(document.createElement('br'))
+          span.append(document.createTextNode(line))
+        })
+        range.selectNodeContents(editor)
+        range.deleteContents()
+        range.insertNode(span)
+        range.selectNodeContents(span)
+        range.collapse(false)
+        const selection = window.getSelection()
+        selection?.removeAllRanges()
+        selection?.addRange(range)
+        editor.dispatchEvent(
+          new InputEvent('input', {
+            inputType: 'insertText',
+            data: intended,
+            bubbles: true,
+            composed: true,
+          }),
+        )
+      }
+      result.immediateMatch = matches('immediate')
+      if (!result.immediateMatch) return result
+      // Let ordinary blur handlers, rendering and delayed controlled-editor updates run.
+      if (!verifying && document.activeElement === editor) editor.blur()
+      for (const [delay, phase] of [
+        [0, 'after-ui-update'],
+        [250, 'settled-250'],
+        [750, 'settled-1000'],
+      ] as const) {
+        await new Promise<void>((resolve) => setTimeout(resolve, delay))
+        if (!matches(phase)) return result
+      }
+      result.persistedMatch = true
+      result.status = verifying ? 'verified' : alreadyPresent ? 'already-present' : 'inserted'
+      return result
+    } catch {
+      if (result.verification.observations.length < 4) {
+        const phase = (['immediate', 'after-ui-update', 'settled-250', 'settled-1000'] as const)[
+          result.verification.observations.length
+        ]!
+        record({
+          phase,
+          match: 'unavailable',
+          categories: ['unsupported-structure'],
+          textContent: null,
+          innerText: null,
+          logicalText: null,
+          structure: null,
+        })
+      }
+      result.status = 'verification-failed'
+      return result
+    } finally {
+      release()
     }
   }
   if (request.action === 'scan') {

@@ -1,5 +1,9 @@
 # Integrations
 
+## P0.6.3 explicit Flow prompt editing
+
+Owner-discovered prompt structure enables an explicit guarded insertion attempt using existing optional Flow-only permission/activeTab and normal authenticated UI. No extra Google host/permission/client, session extraction or private endpoint. Only the selected prompt text crosses into the isolated editing function; credentials/production identity do not. Same diagnostic semantics, separate uniqueness proof, bound overwrite consent, standard editing/input events and bounded read-back/read-only re-verification. Live input behavior is pending owner smoke; picker remains unavailable live. Local auto-next preparation does not insert or generate. See [current contract and public terms review](FLOW_PROMPT_INTEGRATION.md).
+
 ## P0.6.2 Flow Smart Interaction
 
 Adds owner-initiated one-shot main-frame diagnostics through supported Chrome scripting/activeTab, with independent Flow URL guards, canonical-label sanitization, strict report validation and explicit export. No Google network client or credentials. Public research did not reach the authenticated editor; insertion/settings/monitoring/download automation remain disabled. Guided preparation persists through existing revision-checked Media Studio state; credits reuse labelled existing records/rates, and explicit single-local-file drop reuses private imports. Pairing stays restricted to 30 minutes and no paid operation is added. [Current capability matrix and exact owner checks](FLOW_COMPANION.md).

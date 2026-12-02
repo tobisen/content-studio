@@ -138,6 +138,10 @@ onUnmounted(() => {
       {{ busy && !picking ? 'Inspecting visible controls…' : 'Inspect visible Flow controls' }}
     </button>
     <p v-if="error" role="status">{{ error }}</p>
+    <p class="muted">
+      Experimental picker: unavailable in the owner's live Flow interface. Offline fixture success
+      does not verify live compatibility. Prompt insertion uses independent semantic recognition.
+    </p>
     <label>
       Control category
       <select v-model="category" aria-label="Control category" :disabled="busy">

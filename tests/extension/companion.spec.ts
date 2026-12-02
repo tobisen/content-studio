@@ -95,12 +95,14 @@ test('built unpacked extension pairs, imports with exact snapshots, rejects dupl
     await expect(page.getByRole('region', { name: 'Guided scene queue' })).toContainText(
       'Awaiting owner action',
     )
-    await expect(
-      page.getByRole('button', { name: 'Insert prompt into Flow · unavailable', exact: true }),
-    ).toBeDisabled()
+    await page.getByRole('button', { name: 'Insert prompt into Flow', exact: true }).click()
+    await expect(page.getByRole('alert')).toContainText('UNSUPPORTED_ORIGIN:')
+    await expect(page.getByRole('button', { name: 'Copy video prompt', exact: true })).toBeEnabled()
     await page.getByText('Inspect Flow interface safely', { exact: true }).click()
     await page.getByRole('button', { name: 'Inspect visible Flow controls', exact: true }).click()
-    await expect(page.getByText('UNSUPPORTED_ORIGIN:', { exact: false })).toBeVisible()
+    await expect(
+      page.locator('details.diagnostic').getByText('UNSUPPORTED_ORIGIN:', { exact: false }),
+    ).toBeVisible()
     await expect(
       page.getByRole('button', { name: 'Export sanitized diagnostic', exact: true }),
     ).toHaveCount(0)
@@ -136,8 +138,20 @@ test('built unpacked extension pairs, imports with exact snapshots, rejects dupl
       .dispatchEvent('drop', { dataTransfer: transfer })
     await transfer.dispose()
     await expect(page.getByText('Awaiting review in Media Studio.', { exact: false })).toBeVisible()
+    await expect(page.getByText('Prepared next scene 2 locally.', { exact: false })).toBeVisible()
+    await expect(page.getByLabel('Video prompt', { exact: true })).toHaveValue(
+      /Subject: Ocean scene 2/,
+    )
+    await expect(page.getByRole('region', { name: 'Flow prompt insertion' })).toContainText(
+      'Not attempted for this scene.',
+    )
+    // Return explicitly to the imported scene for review and duplicate/association checks.
+    await page.locator('button.scene').first().click()
     await expect(page.locator('.takes')).toContainText('in-review')
     const stored = (await app.inject({ url: '/api/media/workspace', headers })).json()
+    expect(stored.projects[0].scenes[1].status).toBe('awaiting-generation')
+    expect(stored.projects[0].scenes[1].selectedAssetId).toBeNull()
+    expect(stored.projects[0].scenes[1].ready).toBe(false)
     expect(stored.assets[0]).toMatchObject({
       productionId: production.id,
       productionVersion: 2,

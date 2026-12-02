@@ -7,6 +7,7 @@ import { parseEnv } from '../../apps/api/src/env'
 import { contentBrief, samplePackage } from '../fixtures/content'
 import type { Production } from '../../packages/core/src/index'
 import { nativePanel } from './native-panel'
+import { promptVerificationExportSchema } from '../../apps/extension/src/flow-prompt-contract'
 
 test('native toolbar grants, retains, revokes and restores side-panel access; optional grant requires Chrome consent', async () => {
   const root = await mkdtemp(join(tmpdir(), 'cs-native-panel-')),
@@ -88,8 +89,8 @@ test('native toolbar grants, retains, revokes and restores side-panel access; op
         ].includes(route.request().url())
       )
         return route.fulfill({
-          contentType: 'text/html',
-          body: '<textarea aria-label="Prompt">Offline fixture only</textarea><button aria-label="Generate" onclick="window.submits++">Generate</button><script>window.submits=0</script>',
+          contentType: 'text/html; charset=utf-8',
+          body: '<div role="textbox" contenteditable="true" aria-multiline="true" aria-label="Beskriv din video" style="width:400px;min-height:60px"></div><button aria-label="Generate" onclick="window.submits++">Generate</button><script>window.submits=0;window.inputs=0;document.addEventListener("input",()=>window.inputs++)</script>',
         })
       if (route.request().url().startsWith(`chrome-extension://${id}/`)) return route.continue()
       return route.abort()
@@ -165,7 +166,7 @@ test('native toolbar grants, retains, revokes and restores side-panel access; op
     await panel.evaluate("document.querySelector('details.diagnostic').open=true; true")
     await click('Inspect visible Flow controls')
     await expect.poll(text).toContain('Diagnostic only · interface and settings remain unverified.')
-    await expect.poll(text).toContain('textarea')
+    await expect.poll(text).toContain('contenteditable')
     expect(await page.evaluate('window.submits')).toBe(0)
     // Real native panel -> serialized production picker -> native pointer input on the active tab.
     await panel.evaluate(
@@ -184,6 +185,70 @@ test('native toolbar grants, retains, revokes and restores side-panel access; op
     await page.keyboard.press('Escape')
     await expect.poll(text).toContain('Identification: cancelled')
     await expect(page.locator('[data-content-studio-picker]')).toHaveCount(0)
+    // Explicit combined action saves/prepares the scene, then runs the compiled input transaction.
+    const intended = 'Offline native scene prompt\nSecond line with Swedish idé'
+    await panel.evaluate(
+      `document.querySelector('textarea').value=${JSON.stringify(intended)}; document.querySelector('textarea').dispatchEvent(new Event('input',{bubbles:true})); true`,
+    )
+    await click('Prepare & insert scene')
+    await expect.poll(text).toContain('Prompt inserted. Read-back matched immediately')
+    expect(await page.locator('[contenteditable]').innerText()).toBe(intended)
+    expect(await page.evaluate('window.submits')).toBe(0)
+    await click('Insert prompt into Flow')
+    await expect.poll(text).toContain('The intended prompt is already present')
+    expect(await page.evaluate('window.inputs')).toBe(1)
+    await panel.evaluate(
+      `document.querySelector('textarea').value='Replacement prompt'; document.querySelector('textarea').dispatchEvent(new Event('input',{bubbles:true})); true`,
+    )
+    await click('Insert prompt into Flow')
+    await expect.poll(text).toContain('Flow contains an existing prompt')
+    expect(await page.locator('[contenteditable]').innerText()).toBe(intended)
+    await click('Keep existing prompt')
+    await click('Insert prompt into Flow')
+    await expect.poll(text).toContain('Flow contains an existing prompt')
+    await click('Replace existing Flow prompt')
+    await expect.poll(text).toContain('Prompt inserted. Read-back matched immediately')
+    expect(await page.locator('[contenteditable]').innerText()).toBe('Replacement prompt')
+    expect(await page.evaluate('window.submits')).toBe(0)
+    await click('Verify prompt after UI changes')
+    await expect.poll(text).toContain('Prompt verification passed after current UI updates')
+    expect(await page.evaluate('window.inputs')).toBe(2)
+    // A real native panel accepts a re-rendered paragraph representation without another edit.
+    const represented = 'Replacement\nPRIVATE_NATIVE_LINE'
+    await panel.evaluate(
+      `document.querySelector('textarea').value=${JSON.stringify(represented)}; document.querySelector('textarea').dispatchEvent(new Event('input',{bubbles:true})); true`,
+    )
+    await page.locator('[contenteditable]').evaluate((el, lines) => {
+      el.replaceChildren(
+        ...lines.map((line) => {
+          const p = document.createElement('p')
+          p.textContent = line
+          return p
+        }),
+      )
+    }, represented.split('\n'))
+    await click('Verify prompt after UI changes')
+    await expect.poll(text).toContain('Harmless representation differences verified')
+    await click('Insert prompt into Flow')
+    await expect.poll(text).toContain('Prompt already present; no replacement was needed')
+    expect(await page.evaluate('window.inputs')).toBe(2)
+    expect(await page.evaluate('window.submits')).toBe(0)
+    await cdp.send('Browser.setDownloadBehavior', {
+      behavior: 'allow',
+      downloadPath: root,
+      eventsEnabled: true,
+    })
+    await panel.evaluate(
+      `document.querySelector('[aria-label="Prompt verification diagnostics"]').open=true; true`,
+    )
+    await click('Export sanitized verification diagnostic')
+    await expect.poll(async () => await readdir(root)).toContain('flow-prompt-verification.json')
+    const exportedText = await readFile(join(root, 'flow-prompt-verification.json'), 'utf8')
+    const exported = promptVerificationExportSchema.parse(JSON.parse(exportedText))
+    expect(exported.verification.outcome).toBe('representation-equivalent')
+    expect(exported.verification.observations).toHaveLength(4)
+    for (const secret of ['Replacement', 'PRIVATE_NATIVE_LINE', token, production.id, fixtureUrl])
+      expect(exportedText).not.toContain(secret)
     await page.goto(fixtureUrl + '/same-origin')
     expect(
       await panel.evaluate(

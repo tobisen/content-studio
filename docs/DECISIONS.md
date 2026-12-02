@@ -1,5 +1,19 @@
 # Decisions
 
+## P0.6.3 live verification fix — 2026-12-02
+
+- Continue PR #7, no merge. Owner confirms one eligible editor/zero other/two candidates and visible insertion; exact-match failure remains. Do not infer the specific live DOM cause without the sanitized report or claim full live persistence.
+- Replace innerText-only equality with strict structural-and-rendered proof. Keep exact distinct from narrowly justified representation equivalence (paragraph boundaries, one-for-one NBSP, canonical NFC/line endings). Never accept missing/reordered words, removed blank lines, indentation/tabs or unknown hidden/editor content via a broad normalizer or textContent fallback.
+- Use explicit BR nodes to preserve line breaks through style stripping; stay within the existing element/input bounds before editing. Strengthen overwrite snapshot binding with raw textContent as well as rendered text. Existing consent, pairing, origins/permissions/context/deadlines, copy/import and no-retry/generation/spending rules remain.
+- Add only strict structural/count/closed-category diagnostic snapshots and explicit bounded local JSON export. No prompt fragments, characters, hashes, HTML, labels, IDs, private URLs or credentials. Owner verifies the already-inserted text read-only first. Stop at P0.6.3; no P0.7.
+
+## P0.6.3 — 2026-11-29
+
+- Verified approved PR #6 head 320858a and successful CI 46292817910; existing isolated native extension/import and Media Studio smokes passed again before expected-head owner-authorized merge 2614f56824d1ebbeb10eab5bee79a6c6d71d76b5. Created feature/p0.6.3-flow-prompt-integration. Owner confirms prompt discovery/v2 export; picker is unavailable live. Do not claim live picker success.
+- Use actual owner-observed main-frame light-DOM div/contenteditable=true/role=textbox/multiline shape and existing Swedish/English semantics. Normalized Prompt is not a literal-selector contract. Diagnose uniqueness separately because the owner report reached structure/control limits. Scope mutation narrowly; ambiguous, unknown, rich or over-limit cases fall back to copy.
+- Public Google/Flow/Google One/policy terms reviewed; account/country/in-product entitlement is not certified. Enable only explicit owner editing, with standard Range/beforeinput/input, protected expiring replacement and bounded immediate/post-update read-back. Explicit re-verification is read-only and never refills missing text. No generic bridge, framework internals, cookies/private APIs, submission, generation or spending. See current terms/evidence details in FLOW_PROMPT_INTEGRATION.md.
+- Combined prepare/insert reuses existing revision-safe local media state. Successful import may prepare another prompted scene without footage/selection, but never insert automatically or approve. Preserve clipboard/import, pairing, optional Flow-only hosts and all data. P0.6.3 live smoke is pending owner Chrome access; offline tests are separate. Create a new PR, no merge and no P0.7.
+
 ## P0.6.2.2 owner-assisted control discovery — 2026-11-29
 
 - Owner confirms access/injection/export now works; two nontruncated v1 reports found only videos (883 scanned/13 videos; 969/15). Treat this as owner evidence, not our inspection of their authenticated DOM. Production-control identity remains unknown.
