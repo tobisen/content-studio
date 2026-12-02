@@ -1,10 +1,45 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { FlowPromptSession } from './flow-prompt-session'
 import { runFlowPageTask } from './flow-page'
-import { flowPromptResultSchema, flowPromptTextSchema } from './flow-prompt-contract'
+import {
+  flowPromptResultSchema,
+  flowPromptTextSchema,
+  promptVerificationExportSchema,
+} from './flow-prompt-contract'
 import { safeFlowError } from './flow-access'
+const measure = { characters: 6, lines: 1, nonBreakingSpaces: 0, invisibleCharacters: 0 }
+const notChecked = { outcome: 'not-checked', expected: null, observations: [] }
+const verification = {
+  outcome: 'exact',
+  expected: measure,
+  observations: ['immediate', 'after-ui-update', 'settled-250', 'settled-1000'].map((phase) => ({
+    phase,
+    match: 'exact',
+    categories: [],
+    textContent: measure,
+    innerText: measure,
+    logicalText: measure,
+    structure: {
+      elements: 2,
+      textNodes: 1,
+      breaks: 0,
+      paragraphs: 0,
+      blocks: 1,
+      spans: 1,
+      emptyBlocks: 0,
+      hiddenTextNodes: 0,
+      nonEditableIslands: 0,
+      unsupportedNodes: 0,
+      preservingWhitespaceNodes: 1,
+      rootWhiteSpace: 'pre-wrap',
+      nodeReplaced: false,
+      focused: false,
+      limitReached: false,
+    },
+  })),
+}
 const result = {
-  version: 1,
+  version: 2,
   origin: 'https://flow.google.com',
   status: 'inserted',
   candidates: 1,
@@ -14,10 +49,12 @@ const result = {
   immediateMatch: true,
   persistedMatch: true,
   submissionPerformed: false,
+  verification,
 }
 const confirmation = {
   ...result,
   status: 'confirmation-required',
+  verification: notChecked,
   existingContent: true,
   immediateMatch: false,
   persistedMatch: false,
@@ -189,12 +226,84 @@ describe('Explicit prompt insertion boundary', () => {
     executeScript.mockResolvedValueOnce([
       {
         frameId: 0,
-        result: { ...result, status: 'ready', immediateMatch: false, persistedMatch: false },
+        result: {
+          ...result,
+          status: 'ready',
+          immediateMatch: false,
+          persistedMatch: false,
+          verification: notChecked,
+        },
       },
     ])
     expect((await new FlowPromptSession().check()).status).toBe('ready')
     expect(executeScript.mock.calls[0]![0].args).toEqual([{ action: 'prompt-check' }])
     expect(flowPromptResultSchema.safeParse({ ...result, text: 'PRIVATE' }).success).toBe(false)
     expect(flowPromptTextSchema.safeParse('Line 1\n\nLine 2').success).toBe(true)
+  })
+  it('only exports closed structural/count diagnostics and rejects legacy or dishonest success reports', () => {
+    const safe = promptVerificationExportSchema.parse({ version: 1, verification })
+    expect(JSON.stringify(safe)).not.toContain('Prompt contents')
+    for (const changed of [
+      { ...result, version: 1 },
+      {
+        ...result,
+        verification: { ...verification, observations: verification.observations.slice(0, 1) },
+      },
+      { ...result, verification: { ...verification, rawText: 'PRIVATE PROMPT' } },
+      {
+        ...result,
+        verification: {
+          ...verification,
+          observations: [
+            { ...verification.observations[0], textContent: { ...measure, value: 'PRIVATE' } },
+            ...verification.observations.slice(1),
+          ],
+        },
+      },
+      {
+        ...result,
+        verification: {
+          ...verification,
+          observations: [
+            { ...verification.observations[0], categories: ['content-loss'] },
+            ...verification.observations.slice(1),
+          ],
+        },
+      },
+      {
+        ...result,
+        verification: {
+          ...verification,
+          observations: [
+            {
+              ...verification.observations[0],
+              structure: { ...verification.observations[0]!.structure, hiddenTextNodes: 1 },
+            },
+            ...verification.observations.slice(1),
+          ],
+        },
+      },
+      {
+        ...result,
+        verification: {
+          ...verification,
+          observations: [
+            { ...verification.observations[0], logicalText: { ...measure, characters: 5 } },
+            ...verification.observations.slice(1),
+          ],
+        },
+      },
+    ])
+      expect(flowPromptResultSchema.safeParse(changed).success).toBe(false)
+    expect(
+      promptVerificationExportSchema.safeParse({ version: 1, verification, scene: 'PRIVATE' })
+        .success,
+    ).toBe(false)
+    expect(
+      promptVerificationExportSchema.safeParse({
+        version: 1,
+        verification: { ...verification, expected: { ...measure, characters: 999999 } },
+      }).success,
+    ).toBe(false)
   })
 })

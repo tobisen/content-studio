@@ -7,6 +7,7 @@ import { parseEnv } from '../../apps/api/src/env'
 import { contentBrief, samplePackage } from '../fixtures/content'
 import type { Production } from '../../packages/core/src/index'
 import { nativePanel } from './native-panel'
+import { promptVerificationExportSchema } from '../../apps/extension/src/flow-prompt-contract'
 
 test('native toolbar grants, retains, revokes and restores side-panel access; optional grant requires Chrome consent', async () => {
   const root = await mkdtemp(join(tmpdir(), 'cs-native-panel-')),
@@ -212,6 +213,42 @@ test('native toolbar grants, retains, revokes and restores side-panel access; op
     await click('Verify prompt after UI changes')
     await expect.poll(text).toContain('Prompt verification passed after current UI updates')
     expect(await page.evaluate('window.inputs')).toBe(2)
+    // A real native panel accepts a re-rendered paragraph representation without another edit.
+    const represented = 'Replacement\nPRIVATE_NATIVE_LINE'
+    await panel.evaluate(
+      `document.querySelector('textarea').value=${JSON.stringify(represented)}; document.querySelector('textarea').dispatchEvent(new Event('input',{bubbles:true})); true`,
+    )
+    await page.locator('[contenteditable]').evaluate((el, lines) => {
+      el.replaceChildren(
+        ...lines.map((line) => {
+          const p = document.createElement('p')
+          p.textContent = line
+          return p
+        }),
+      )
+    }, represented.split('\n'))
+    await click('Verify prompt after UI changes')
+    await expect.poll(text).toContain('Harmless representation differences verified')
+    await click('Insert prompt into Flow')
+    await expect.poll(text).toContain('Prompt already present; no replacement was needed')
+    expect(await page.evaluate('window.inputs')).toBe(2)
+    expect(await page.evaluate('window.submits')).toBe(0)
+    await cdp.send('Browser.setDownloadBehavior', {
+      behavior: 'allow',
+      downloadPath: root,
+      eventsEnabled: true,
+    })
+    await panel.evaluate(
+      `document.querySelector('[aria-label="Prompt verification diagnostics"]').open=true; true`,
+    )
+    await click('Export sanitized verification diagnostic')
+    await expect.poll(async () => await readdir(root)).toContain('flow-prompt-verification.json')
+    const exportedText = await readFile(join(root, 'flow-prompt-verification.json'), 'utf8')
+    const exported = promptVerificationExportSchema.parse(JSON.parse(exportedText))
+    expect(exported.verification.outcome).toBe('representation-equivalent')
+    expect(exported.verification.observations).toHaveLength(4)
+    for (const secret of ['Replacement', 'PRIVATE_NATIVE_LINE', token, production.id, fixtureUrl])
+      expect(exportedText).not.toContain(secret)
     await page.goto(fixtureUrl + '/same-origin')
     expect(
       await panel.evaluate(

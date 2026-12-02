@@ -13,7 +13,7 @@ import { flowUrl, inspectFlowTab } from './flow'
 import FlowDiagnosticPanel from './FlowDiagnosticPanel.vue'
 import FlowAccess from './FlowAccess.vue'
 import { FlowPromptSession } from './flow-prompt-session'
-import { promptResultMessage } from './flow-prompt-contract'
+import { promptResultMessage, promptVerificationExportSchema } from './flow-prompt-contract'
 import type { FlowPromptResult } from './flow-prompt-contract'
 import { FlowAccessError, safeFlowError } from './flow-access'
 import { nextSceneAfterImport } from './scene-workflow'
@@ -23,6 +23,7 @@ const promptSession = new FlowPromptSession(),
   promptResult = ref<FlowPromptResult | null>(null),
   autoAdvance = ref(true)
 let promptExpiry: ReturnType<typeof setTimeout> | undefined
+let promptExpiryAt = 0
 const access = ref(''),
   connected = ref(false),
   busy = ref(false),
@@ -235,14 +236,42 @@ function resetFlowPrompt() {
   promptSession.cancel()
   promptResult.value = null
   clearTimeout(promptExpiry)
+  promptExpiryAt = 0
 }
 function showPromptResult(result: FlowPromptResult) {
   promptResult.value = result
+  promptExpiryAt = Date.now() + (result.status === 'confirmation-required' ? 30000 : 120000)
   clearTimeout(promptExpiry)
   promptExpiry = setTimeout(
     resetFlowPrompt,
     result.status === 'confirmation-required' ? 30000 : 120000,
   )
+}
+function exportPromptVerification() {
+  if (!connected.value || !promptResult.value?.verification.observations.length) return
+  if (Date.now() >= promptExpiryAt) {
+    resetFlowPrompt()
+    return
+  }
+  const report = promptVerificationExportSchema.safeParse({
+    version: 1,
+    verification: promptResult.value.verification,
+  })
+  if (!report.success) {
+    error.value = 'Verification diagnostic failed validation.'
+    return
+  }
+  const text = JSON.stringify(report.data, null, 2)
+  if (text.length > 32000) {
+    error.value = 'Verification diagnostic exceeded its size limit.'
+    return
+  }
+  const url = URL.createObjectURL(new Blob([text], { type: 'application/json' })),
+    anchor = document.createElement('a')
+  anchor.href = url
+  anchor.download = 'flow-prompt-verification.json'
+  anchor.click()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 async function checkPromptEditor() {
   await run(async () => {
@@ -690,11 +719,52 @@ onUnmounted(() => {
                 Verification:
                 {{
                   promptResult?.persistedMatch
-                    ? 'Exact text matched immediately and after delayed UI checks (1 second).'
+                    ? promptResult.verification.outcome === 'exact'
+                      ? 'Exact logical and rendered text matched through the delayed UI checks (1 second).'
+                      : 'Same text and intentional line breaks verified with harmless representation differences (1 second).'
                     : 'Not verified.'
                 }}
                 This is a bounded DOM check; review the actual text in Flow.
               </p>
+              <details
+                v-if="promptResult?.verification.observations.length"
+                aria-label="Prompt verification diagnostics"
+              >
+                <summary>Sanitized prompt verification details</summary>
+                <p>
+                  Result: {{ promptResult.verification.outcome }}. Counts use UTF-16 characters and
+                  logical lines; no prompt text is included.
+                </p>
+                <p>
+                  Expected: {{ promptResult.verification.expected?.characters }} characters ·
+                  {{ promptResult.verification.expected?.lines }} lines.
+                </p>
+                <ul>
+                  <li v-for="item in promptResult.verification.observations" :key="item.phase">
+                    {{ item.phase }} · {{ item.match }} ·
+                    {{ item.categories.join(', ') || 'no differences' }}. DOM text
+                    {{ item.textContent?.characters ?? 'unavailable' }} chars /
+                    {{ item.textContent?.lines ?? '?' }} lines; rendered
+                    {{ item.innerText?.characters ?? 'unavailable' }} /
+                    {{ item.innerText?.lines ?? '?' }}; logical
+                    {{ item.logicalText?.characters ?? 'unavailable' }} /
+                    {{ item.logicalText?.lines ?? '?' }}.
+                    <span v-if="item.structure">
+                      Structure: {{ item.structure.elements }} elements,
+                      {{ item.structure.textNodes }} text nodes, {{ item.structure.breaks }} BRs,
+                      {{ item.structure.paragraphs }} paragraphs; editor replaced
+                      {{ item.structure.nodeReplaced }}.
+                    </span>
+                  </li>
+                </ul>
+                <button class="secondary" @click="exportPromptVerification">
+                  Export sanitized verification diagnostic
+                </button>
+                <p>
+                  No text, HTML, labels, IDs, URLs, credentials or character fragments are exported.
+                  Failed verification never retries insertion.
+                </p>
+              </details>
               <div v-if="promptResult?.status === 'confirmation-required'" role="alert">
                 <p>
                   Existing Flow text will be replaced with this scene's video prompt. Confirmation
@@ -712,9 +782,9 @@ onUnmounted(() => {
                 }}
               </p>
               <p class="muted">
-                Insertion never submits or clicks Generate. Live input behavior is awaiting owner
-                verification. Model selection, monitoring and automatic downloads remain
-                unavailable.
+                Insertion never submits or clicks Generate. The owner confirms visible insertion;
+                this verification fix awaits live confirmation. Model selection, monitoring and
+                automatic downloads remain unavailable.
               </p>
             </section>
             <FlowDiagnosticPanel

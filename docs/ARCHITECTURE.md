@@ -1,5 +1,9 @@
 # Architecture
 
+## P0.6.3 verification correction — 2026-12-02
+
+Result protocol v2 adds a strict counts/structure-only comparison report and explicit export sub-schema. The isolated page function constructs logical text from bounded BR/block/empty-paragraph structure and validates its rendered representation with a bounded state machine. Only one-for-one NBSP, canonical NFC, line endings and structurally justified paragraph separators qualify as representation-equivalent; no trimming, arbitrary whitespace folding or missing-word acceptance. Exact and equivalent outcomes are distinct across four phases, including replaced editor/style counts. Source text stays in the page; raw textContent is diagnostic counts only, never sole proof. Explicit BR insertion removes dependence on pre-wrap for line breaks, with the old complexity budget checked before editing. Consent binds exact raw and rendered snapshots. Export revalidates the separate schema/size/context/expiry and includes no prompt, HTML, identifiers or URL. Owner visible insertion is confirmed; live corrected verification remains pending. [Current contract/instructions](FLOW_PROMPT_INTEGRATION.md).
+
 ## P0.6.3 explicit prompt integration
 
 `flow-prompt-contract.ts` validates closed text/request/result boundaries; `flow-prompt-session.ts` guards owning-window tab/permission, frame/origin/schema/epoch/deadlines and nonce-bound confirmation. `runFlowPageTask` reuses existing semantic evidence for a separate prompt-only uniqueness check, then performs only explicit Range/beforeinput/input editing of the observed main-frame light-DOM contenteditable host. Existing content is protected; immediate/blur/render read-back and explicit read-only re-verification disclose mismatches without retry. No picker dependency (unavailable live), generic bridge, credentials/production IDs in page or raw page text returned. Only selected text crosses after an explicit insert/verify action.

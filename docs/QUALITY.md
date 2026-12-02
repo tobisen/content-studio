@@ -1,5 +1,11 @@
 # Quality and release gates
 
+## P0.6.3 live-verification follow-up
+
+Target structural/rendered serialization, canonical Unicode/NBSP vs meaningful whitespace, paragraph/BR/empty/trailing lines, style stripping, re-render/focus persistence, word/order/punctuation loss, hidden/non-editable/unsupported/deep structures, and source-limit vs rendered separator counts. Never treat a raw textContent or innerText match alone as sufficient. BR creation must respect the prior element budget before input. Keep replacement binding exact even when visible text is unchanged.
+
+Critical schema tests reject legacy reports, incomplete or dishonest success, unsafe nested fields/categories and unbounded counts. Offline browser fixtures test the actual serialized function. The real native toolbar/side-panel fixture verifies equivalent existing text without another input, performs an explicit real Blob JSON download to disposable storage, validates its strict export schema and checks that prompt/scene/token/URL strings are absent. Existing permission/pairing/import/picker tests remain; fixture picker success is still not live support. All Google URLs are intercepted offline, owner port 3001/profile/data untouched. [Owner reload and read-only verification first](FLOW_PROMPT_INTEGRATION.md#owner-reload-and-verification-of-the-already-inserted-prompt).
+
 ## P0.6.3 prompt integration gates
 
 Critical CI includes flow-prompt-session and scene-workflow suites: fixed bounded text/nonce/deadline arguments without credentials/production IDs, protected follow-up replacement, access/origin/main-frame/schema/context/cancellation/timeouts and no retry, plus local next-scene eligibility/version/footage/review safety. Browser fixtures test Swedish recognized contenteditable with focusable=false, literal multiline/spaces/HTML text, standard input events, protected/changed/expired confirmations, duplicate and unknown editors, read-only/rich/limited refusal, visibility, immediate/delayed application rejection, blur/re-render persistence, cancellation and read-only re-verification without mutation.

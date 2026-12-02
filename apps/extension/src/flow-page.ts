@@ -1,4 +1,4 @@
-import type { FlowPromptRequest, FlowPromptResult } from './flow-prompt-contract'
+import type { FlowPromptRequest, FlowPromptResult, PromptObservation } from './flow-prompt-contract'
 import type {
   ControlEvidence,
   FlowDiagnostic,
@@ -99,6 +99,7 @@ export async function runFlowPageTask(
       nonce: string
       element: HTMLElement
       original: string
+      originalTextContent: string
       intended: string
       url: string
       expires: number
@@ -451,7 +452,7 @@ export async function runFlowPageTask(
     request.action === 'prompt-verify'
   ) {
     const result: FlowPromptResult = {
-      version: 1,
+      version: 2,
       origin,
       status: 'not-found',
       candidates: 0,
@@ -461,8 +462,11 @@ export async function runFlowPageTask(
       immediateMatch: false,
       persistedMatch: false,
       submissionPerformed: false,
+      verification: { outcome: 'not-checked', expected: null, observations: [] },
     }
+    let uniqueEditor: HTMLElement | null = null
     function locate() {
+      uniqueEditor = null
       // Independent of the generic diagnostic's structural walk and 40-control result cap.
       // Only the owner-observed main-frame/light-DOM editing host is supported for mutation.
       const nodes = document.querySelectorAll('[contenteditable],[role="textbox"],textarea')
@@ -511,6 +515,7 @@ export async function runFlowPageTask(
         return null
       }
       const el = eligible[0]!
+      uniqueEditor = el
       // Do not delete attachments, embedded controls or non-editable islands, even after consent.
       if (
         el.querySelector(
@@ -524,6 +529,374 @@ export async function runFlowPageTask(
       }
       return el
     }
+    const requestedText = 'text' in request ? request.text : ''
+    // All text stays inside this isolated function. Only counts, closed categories and DOM shape leave it.
+    function counts(text: string) {
+      const sample = text.slice(0, 65536),
+        normalized = sample.replace(/\r\n?/g, '\n')
+      return {
+        characters: sample.length,
+        lines: sample.length ? normalized.split('\n').length : 0,
+        nonBreakingSpaces: sample.split('\u00a0').length - 1,
+        invisibleCharacters: Array.from(sample).filter((char) =>
+          ['\u200b', '\u200c', '\u200d', '\ufeff', '\u2060', '\u00ad'].includes(char),
+        ).length,
+      }
+    }
+    const canonical = (text: string) =>
+      text
+        .replace(/\r\n?/g, '\n')
+        .replace(/\u00a0/g, ' ')
+        .normalize('NFC')
+    type Token = { text: string } | { min: number; max: number }
+    function assess(target: HTMLElement, phase: PromptObservation['phase']): PromptObservation {
+      const raw = target.textContent ?? '',
+        rendered = target.innerText
+      const rootStyle = getComputedStyle(target)
+      const knownWhiteSpace = ['normal', 'nowrap', 'pre', 'pre-wrap', 'pre-line', 'break-spaces']
+      const structure: NonNullable<PromptObservation['structure']> = {
+        elements: 0,
+        textNodes: 0,
+        breaks: 0,
+        paragraphs: 0,
+        blocks: 0,
+        spans: 0,
+        emptyBlocks: 0,
+        hiddenTextNodes: 0,
+        nonEditableIslands: 0,
+        unsupportedNodes: 0,
+        preservingWhitespaceNodes: 0,
+        rootWhiteSpace: knownWhiteSpace.includes(rootStyle.whiteSpace)
+          ? (rootStyle.whiteSpace as NonNullable<PromptObservation['structure']>['rootWhiteSpace'])
+          : 'other',
+        nodeReplaced: target !== editor,
+        focused: document.activeElement === target,
+        limitReached: raw.length > 65536 || rendered.length > 65536,
+      }
+      if (structure.limitReached)
+        return {
+          phase,
+          match: 'unavailable',
+          categories: ['comparison-limit'],
+          textContent: counts(raw),
+          innerText: counts(rendered),
+          logicalText: null,
+          structure,
+        }
+      type Fragment = {
+        text: string
+        tokens: Token[]
+        block: boolean
+        paragraph: boolean
+        rawLength: number
+        breaks: number
+      }
+      const empty = (): Fragment => ({
+        text: '',
+        tokens: [],
+        block: false,
+        paragraph: false,
+        rawLength: 0,
+        breaks: 0,
+      })
+      const merge = (tokens: Token[]) => {
+        const merged: Token[] = []
+        for (const token of tokens) {
+          const last = merged.at(-1)
+          if ('text' in token) {
+            if (!token.text) continue
+            if (last && 'text' in last) last.text += token.text
+            else merged.push({ ...token })
+          } else if (last && !('text' in last)) {
+            last.min += token.min
+            last.max += token.max
+          } else merged.push({ ...token })
+        }
+        return merged
+      }
+      let visited = 0
+      function walk(node: Node, depth: number, hidden = false): Fragment {
+        if (++visited > 1536 || depth > 32) {
+          structure.limitReached = true
+          return empty()
+        }
+        if (node.nodeType === Node.TEXT_NODE) {
+          structure.textNodes++
+          const text = (node.textContent ?? '').replace(/\r\n?/g, '\n')
+          if (hidden) {
+            if (text.length) structure.hiddenTextNodes++
+            return empty()
+          }
+          return {
+            text,
+            tokens: [{ text }],
+            block: false,
+            paragraph: false,
+            rawLength: text.length,
+            breaks: 0,
+          }
+        }
+        if (node.nodeType !== Node.ELEMENT_NODE) return empty()
+        const element = node as HTMLElement,
+          tag = element.localName,
+          style = getComputedStyle(element)
+        structure.elements++
+        if (structure.elements > 513 || structure.textNodes > 1024) {
+          structure.limitReached = true
+          return empty()
+        }
+        const block = style.display === 'block' && ['div', 'p', 'span'].includes(tag)
+        const paragraph = block && tag === 'p'
+        if (block) structure.blocks++
+        if (tag === 'p') structure.paragraphs++
+        if (tag === 'span') structure.spans++
+        if (element !== target && element.getAttribute('contenteditable') === 'false') {
+          structure.nonEditableIslands++
+          structure.unsupportedNodes++
+        }
+        if (['pre', 'pre-wrap', 'break-spaces'].includes(style.whiteSpace))
+          structure.preservingWhitespaceNodes++
+        if (
+          ![
+            'div',
+            'p',
+            'span',
+            'br',
+            'strong',
+            'em',
+            'b',
+            'i',
+            'u',
+            's',
+            'mark',
+            'code',
+            'a',
+          ].includes(tag) ||
+          !['block', 'inline', 'contents', 'none'].includes(style.display) ||
+          !knownWhiteSpace.includes(style.whiteSpace)
+        )
+          structure.unsupportedNodes++
+        hidden =
+          hidden ||
+          element.hidden ||
+          style.display === 'none' ||
+          style.visibility !== 'visible' ||
+          style.contentVisibility === 'hidden' ||
+          Number(style.opacity) === 0 ||
+          element.getAttribute('aria-hidden') === 'true'
+        if (tag === 'br') {
+          structure.breaks++
+          return hidden
+            ? empty()
+            : {
+                text: '\n',
+                tokens: [{ text: '\n' }],
+                block: false,
+                paragraph: false,
+                rawLength: 0,
+                breaks: 1,
+              }
+        }
+        const children: Fragment[] = []
+        for (const child of element.childNodes) {
+          if (visited >= 1536) {
+            structure.limitReached = true
+            break
+          }
+          children.push(walk(child, depth + 1, hidden))
+        }
+        const rawLength = children.reduce((sum, item) => sum + item.rawLength, 0),
+          breaks = children.reduce((sum, item) => sum + item.breaks, 0)
+        if (hidden) return empty()
+        // A sole BR in an otherwise empty paragraph is an editing placeholder. The paragraph
+        // itself still occupies its exact position in the sequence, including trailing blank lines.
+        if (block && rawLength === 0 && breaks === 1) {
+          structure.emptyBlocks++
+          return { text: '', tokens: [{ min: 0, max: 1 }], block, paragraph, rawLength, breaks }
+        }
+        let groups: Fragment[] = []
+        if (children.some((item) => item.block)) {
+          let inline: Fragment[] = []
+          const flush = () => {
+            const text = inline.map((item) => item.text).join(''),
+              tokens = inline.flatMap((item) => item.tokens)
+            if (text || tokens.some((token) => !('text' in token))) {
+              // Ignore HTML layout indentation only when CSS collapses it and no explicit BR exists.
+              if (!(
+                ['normal', 'nowrap'].includes(style.whiteSpace) &&
+                /^[ \t\n]*$/.test(text) &&
+                inline.every((item) => !item.breaks)
+              ))
+                groups.push({
+                  text,
+                  tokens,
+                  block: false,
+                  paragraph: false,
+                  rawLength: 0,
+                  breaks: 0,
+                })
+            }
+            inline = []
+          }
+          for (const item of children) {
+            if (item.block) {
+              flush()
+              groups.push(item)
+            } else inline.push(item)
+          }
+          flush()
+        } else
+          groups = [
+            {
+              ...empty(),
+              text: children.map((item) => item.text).join(''),
+              tokens: children.flatMap((item) => item.tokens),
+            },
+          ]
+        if (block && !groups.some((item) => item.text)) structure.emptyBlocks++
+        const tokens: Token[] = []
+        groups.forEach((item, index) => {
+          if (index)
+            tokens.push({ min: 1, max: groups[index - 1]!.paragraph || item.paragraph ? 2 : 1 })
+          tokens.push(...item.tokens)
+        })
+        return {
+          text: groups.map((item) => item.text).join('\n'),
+          tokens: merge(tokens),
+          block,
+          paragraph,
+          rawLength,
+          breaks,
+        }
+      }
+      const logical = walk(target, 0)
+      if (logical.text.length > 65536) structure.limitReached = true
+      // Match only the rendered breaks allowed by the actual paragraph boundaries, not arbitrary
+      // whitespace folding. Bound the state machine; do not use an ambiguous backtracking regex.
+      function renderedAgrees() {
+        const actual = canonical(rendered),
+          tokens = merge(logical.tokens)
+        let positions = new Set([0]),
+          work = 0
+        for (const token of tokens) {
+          const next = new Set<number>()
+          for (const position of positions) {
+            if ('text' in token) {
+              const literal = canonical(token.text)
+              work += literal.length + 1
+              if (actual.startsWith(literal, position)) next.add(position + literal.length)
+            } else {
+              let end = position
+              for (let length = 0; length <= token.max; length++) {
+                work++
+                if (length >= token.min) next.add(end)
+                if (length === token.max || actual[end] !== '\n') break
+                end++
+              }
+            }
+            if (work > 200000) {
+              structure.limitReached = true
+              return false
+            }
+          }
+          positions = next
+          if (!positions.size) return false
+        }
+        return positions.has(actual.length)
+      }
+      const categories: PromptObservation['categories'] = []
+      const add = (category: PromptObservation['categories'][number]) => {
+        if (!categories.includes(category)) categories.push(category)
+      }
+      let match: PromptObservation['match'] = 'mismatch'
+      if (structure.hiddenTextNodes) add('hidden-content')
+      if (structure.unsupportedNodes) add('unsupported-structure')
+      if (structure.limitReached) add('comparison-limit')
+      if (
+        !categories.length &&
+        canonical(logical.text) === canonical(intended) &&
+        renderedAgrees()
+      ) {
+        match =
+          logical.text === intended && rendered === intended && requestedText === intended
+            ? 'exact'
+            : 'representation-equivalent'
+        if (raw !== logical.text) add('dom-line-break-serialization')
+        if (
+          canonical(rendered) !== canonical(logical.text) &&
+          canonical(rendered).replace(/\n/g, '') === canonical(logical.text).replace(/\n/g, '') &&
+          structure.paragraphs
+        )
+          add('paragraph-boundaries')
+        if (
+          [logical.text, rendered, intended].some((value) => value.includes('\u00a0')) &&
+          (logical.text !== intended || rendered !== intended)
+        )
+          add('non-breaking-spaces')
+        if (
+          (logical.text !== intended || rendered !== intended) &&
+          [logical.text, rendered, intended].some((value) => value.normalize('NFC') !== value)
+        )
+          add('unicode-canonical')
+        if (requestedText !== intended || rendered.includes('\r')) add('line-endings')
+      } else {
+        if (structure.limitReached) add('comparison-limit')
+        if (categories.length) match = 'unavailable'
+        else {
+          const logicalValue = canonical(logical.text),
+            wanted = canonical(intended),
+            actual = logicalValue !== wanted ? logicalValue : canonical(rendered)
+          // This folded view classifies a failure only; it can never qualify a match.
+          const content = (value: string) => value.replace(/[ \t\n]/g, '')
+          const a = content(actual),
+            e = content(wanted)
+          if (a === e) {
+            if (actual.replace(/[ \t]/g, '') !== wanted.replace(/[ \t]/g, ''))
+              add('line-break-change')
+            else add('horizontal-whitespace-change')
+          } else {
+            const subsequence = (short: string, long: string) => {
+              let index = 0
+              for (let offset = 0; offset < long.length; offset++)
+                if (long[offset] === short[index]) index++
+              return index === short.length
+            }
+            add(
+              a.length < e.length && subsequence(a, e)
+                ? 'content-loss'
+                : a.length > e.length && subsequence(e, a)
+                  ? 'content-added'
+                  : 'content-changed',
+            )
+          }
+          if (logicalValue === wanted) add('rendered-formatting-change')
+          if (counts(logical.text).invisibleCharacters !== counts(intended).invisibleCharacters)
+            add('invisible-character-change')
+        }
+      }
+      return {
+        phase,
+        match,
+        categories,
+        textContent: counts(raw),
+        innerText: counts(rendered),
+        logicalText: counts(logical.text),
+        structure,
+      }
+    }
+    function record(observation: PromptObservation) {
+      const verification = result.verification
+      verification.expected = counts(requestedText)
+      verification.observations.push(observation)
+      verification.outcome =
+        observation.match === 'mismatch' || observation.match === 'unavailable'
+          ? observation.match
+          : verification.observations.some((item) => item.match === 'representation-equivalent')
+            ? 'representation-equivalent'
+            : 'exact'
+    }
+    const accepted = (observation: PromptObservation) =>
+      observation.match === 'exact' || observation.match === 'representation-equivalent'
     const read = (el: HTMLElement) => el.innerText.replace(/\r\n?/g, '\n')
     if (memory.__contentStudioControlPicker) {
       result.status = 'picker-active'
@@ -531,8 +904,9 @@ export async function runFlowPageTask(
     }
     const editor = locate()
     if (!editor) return result
-    const original = read(editor)
-    if (original.length > 24000) {
+    const original = read(editor),
+      originalTextContent = editor.textContent ?? ''
+    if (original.length > 65536) {
       result.status = 'unsupported-editor'
       return result
     }
@@ -557,12 +931,30 @@ export async function runFlowPageTask(
       result.status = 'cancelled'
       return result
     }
+    const initialAssessment = assess(editor, 'immediate')
+    const alreadyPresent = accepted(initialAssessment)
+    // Explicit BRs must fit the existing 512-descendant edit budget before any editing event.
+    if (!verifying && !alreadyPresent && intended.split('\n').length > 512) {
+      record({
+        phase: 'immediate',
+        match: 'unavailable',
+        categories: ['comparison-limit'],
+        textContent: null,
+        innerText: null,
+        logicalText: null,
+        structure: null,
+      })
+      result.status = 'unsupported-editor'
+      release()
+      return result
+    }
     const pending = memory.__contentStudioPrompt
     if (verifying) {
       memory.__contentStudioPrompt = {
         nonce,
         element: editor,
         original,
+        originalTextContent,
         intended,
         url,
         expires: Date.now() + 4000,
@@ -577,7 +969,8 @@ export async function runFlowPageTask(
         pending.element !== editor ||
         pending.url !== url ||
         pending.intended !== intended ||
-        pending.original !== original
+        pending.original !== original ||
+        pending.originalTextContent !== originalTextContent
       ) {
         result.status = 'editor-changed'
         release()
@@ -588,6 +981,7 @@ export async function runFlowPageTask(
         nonce,
         element: editor,
         original,
+        originalTextContent,
         intended,
         url,
         expires: Date.now() + 30000,
@@ -600,7 +994,7 @@ export async function runFlowPageTask(
         )
           delete memory.__contentStudioPrompt
       }, 30000)
-      if (result.existingContent && original !== intended) {
+      if (result.existingContent && !alreadyPresent) {
         result.status = 'confirmation-required'
         return result
       }
@@ -620,31 +1014,54 @@ export async function runFlowPageTask(
         !memory.__contentStudioCancelledPrompts?.includes(nonce)
       )
     }
-    function matches() {
+    function matches(phase: PromptObservation['phase']) {
       if (!current()) {
+        record({
+          phase,
+          match: 'unavailable',
+          categories: ['context-changed'],
+          textContent: null,
+          innerText: null,
+          logicalText: null,
+          structure: null,
+        })
         result.status = 'cancelled'
         return false
       }
       const target = locate()
-      if (!target || read(target) !== intended) {
+      let observation: PromptObservation
+      if (!target) {
+        observation = uniqueEditor
+          ? assess(uniqueEditor, phase)
+          : {
+              phase,
+              match: 'unavailable',
+              categories: [],
+              textContent: null,
+              innerText: null,
+              logicalText: null,
+              structure: null,
+            }
+        observation.match = 'unavailable'
+        if (!observation.categories.includes('editor-unavailable'))
+          observation.categories.push('editor-unavailable')
+      } else observation = assess(target, phase)
+      record(observation)
+      if (!accepted(observation)) {
         result.status = 'verification-failed'
         return false
       }
       return true
     }
     try {
-      const alreadyPresent = original === intended
-      if (verifying && !alreadyPresent) {
-        result.status = 'verification-failed'
-        return result
-      }
-      if (!alreadyPresent) {
+      if (!verifying && !alreadyPresent) {
         editor.focus({ preventScroll: true })
         if (
           !current() ||
           document.activeElement !== editor ||
           locate() !== editor ||
-          read(editor) !== original
+          read(editor) !== original ||
+          (editor.textContent ?? '') !== originalTextContent
         ) {
           result.status = 'editor-changed'
           return result
@@ -667,6 +1084,7 @@ export async function runFlowPageTask(
           !current() ||
           locate() !== editor ||
           read(editor) !== original ||
+          (editor.textContent ?? '') !== originalTextContent ||
           document.activeElement !== editor
         ) {
           result.status = 'editor-changed'
@@ -676,7 +1094,10 @@ export async function runFlowPageTask(
           span = document.createElement('span')
         // A text node avoids HTML interpretation; pre-wrap preserves spaces, blank/trailing lines.
         span.style.whiteSpace = 'pre-wrap'
-        span.append(document.createTextNode(intended))
+        intended.split('\n').forEach((line, index) => {
+          if (index) span.append(document.createElement('br'))
+          span.append(document.createTextNode(line))
+        })
         range.selectNodeContents(editor)
         range.deleteContents()
         range.insertNode(span)
@@ -694,18 +1115,36 @@ export async function runFlowPageTask(
           }),
         )
       }
-      result.immediateMatch = matches()
+      result.immediateMatch = matches('immediate')
       if (!result.immediateMatch) return result
       // Let ordinary blur handlers, rendering and delayed controlled-editor updates run.
       if (!verifying && document.activeElement === editor) editor.blur()
-      for (const delay of [0, 250, 750]) {
+      for (const [delay, phase] of [
+        [0, 'after-ui-update'],
+        [250, 'settled-250'],
+        [750, 'settled-1000'],
+      ] as const) {
         await new Promise<void>((resolve) => setTimeout(resolve, delay))
-        if (!matches()) return result
+        if (!matches(phase)) return result
       }
       result.persistedMatch = true
       result.status = verifying ? 'verified' : alreadyPresent ? 'already-present' : 'inserted'
       return result
     } catch {
+      if (result.verification.observations.length < 4) {
+        const phase = (['immediate', 'after-ui-update', 'settled-250', 'settled-1000'] as const)[
+          result.verification.observations.length
+        ]!
+        record({
+          phase,
+          match: 'unavailable',
+          categories: ['unsupported-structure'],
+          textContent: null,
+          innerText: null,
+          logicalText: null,
+          structure: null,
+        })
+      }
       result.status = 'verification-failed'
       return result
     } finally {

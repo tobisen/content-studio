@@ -1,5 +1,12 @@
 # Decisions
 
+## P0.6.3 live verification fix — 2026-12-02
+
+- Continue PR #7, no merge. Owner confirms one eligible editor/zero other/two candidates and visible insertion; exact-match failure remains. Do not infer the specific live DOM cause without the sanitized report or claim full live persistence.
+- Replace innerText-only equality with strict structural-and-rendered proof. Keep exact distinct from narrowly justified representation equivalence (paragraph boundaries, one-for-one NBSP, canonical NFC/line endings). Never accept missing/reordered words, removed blank lines, indentation/tabs or unknown hidden/editor content via a broad normalizer or textContent fallback.
+- Use explicit BR nodes to preserve line breaks through style stripping; stay within the existing element/input bounds before editing. Strengthen overwrite snapshot binding with raw textContent as well as rendered text. Existing consent, pairing, origins/permissions/context/deadlines, copy/import and no-retry/generation/spending rules remain.
+- Add only strict structural/count/closed-category diagnostic snapshots and explicit bounded local JSON export. No prompt fragments, characters, hashes, HTML, labels, IDs, private URLs or credentials. Owner verifies the already-inserted text read-only first. Stop at P0.6.3; no P0.7.
+
 ## P0.6.3 — 2026-11-29
 
 - Verified approved PR #6 head 320858a and successful CI 46292817910; existing isolated native extension/import and Media Studio smokes passed again before expected-head owner-authorized merge 2614f56824d1ebbeb10eab5bee79a6c6d71d76b5. Created feature/p0.6.3-flow-prompt-integration. Owner confirms prompt discovery/v2 export; picker is unavailable live. Do not claim live picker success.
